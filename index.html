@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="strict-origin-when-cross-origin"><style>:root{box-sizing:border-box}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style></head><body><meta name="trellis-build" content="20261214.0547">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="strict-origin-when-cross-origin"><style>:root{box-sizing:border-box}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style></head><body><meta name="trellis-build" content="20261214.1641">
 <title>Trellis</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@500;600;700;800&family=Barlow:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
@@ -2150,6 +2150,85 @@ body[data-auth="out"] .top{display:none!important}
   .view.enter .lede{animation:tr-rise .6s cubic-bezier(.16,1,.3,1) both}
 }
 
+/* ===== Course cinema: full-screen player, controls, motion; featured course notebook ===== */
+body.pdcine{overflow:hidden}
+body.pdcine #v-pd-play .pdplayer{position:fixed;inset:0;z-index:940;overflow-y:auto;overscroll-behavior:contain;gap:12px;padding:14px clamp(14px,5vw,72px) 18px;
+  --ink:#E4EEF7;--ink-soft:#A3B8CC;--ink-faint:#7089A3;--ground:#050B16;--ground-2:#0A1628;--glass:rgba(255,255,255,.07);--glass-2:rgba(255,255,255,.045);--glass-line:rgba(255,255,255,.15);--glass-edge:rgba(255,255,255,.12);
+  color:var(--ink);color-scheme:dark;background:radial-gradient(120% 80% at 85% -10%,color-mix(in srgb,var(--pc) 34%,transparent),transparent 60%),radial-gradient(90% 70% at 0% 110%,color-mix(in srgb,var(--pc) 20%,transparent),transparent 62%),#050B16}
+body.pdcine #v-pd-play .pdplayer::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none;background:radial-gradient(40% 34% at 30% 30%,color-mix(in srgb,var(--pc) 22%,transparent),transparent 70%);animation:cin-drift 26s ease-in-out infinite alternate}
+body.pdcine.cin-still #v-pd-play .pdplayer::before{animation:none}
+body.pdcine .pdhead,body.pdcine .pdmodbar{transition:opacity .5s ease}
+body.pdcine.cin-idle .pdhead .cinctl,body.pdcine.cin-idle .pdhead .cinx,body.pdcine.cin-idle .pdhead .cintitle,body.pdcine.cin-idle .pdmodbar{opacity:.22}
+body.pdcine .pdhead{flex-wrap:wrap;row-gap:8px}
+body.pdcine .pdhead .pdsegs{order:9;flex:1 1 100%}
+body.pdcine .pdhead .pdcount{margin-left:auto;font-family:var(--fd);font-weight:800;font-size:13px;color:var(--ink-soft)}
+.cintitle{font-family:var(--fd);font-weight:800;font-size:15px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+.cinctl{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.cinb{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--glass-line);background:var(--glass);color:var(--ink);font:inherit;font-family:var(--fd);font-weight:700;font-size:13px;cursor:pointer;transition:background .2s ease,transform .15s ease,border-color .2s ease}
+.cinb svg{width:18px;height:18px;flex:none}
+.cinb:hover{background:rgba(255,255,255,.14)} .cinb:active{transform:scale(.96)}
+.cinb:focus-visible{outline:2px solid var(--pc);outline-offset:2px}
+.cinb[aria-pressed="true"]{border-color:color-mix(in srgb,var(--pc) 70%,#fff);background:color-mix(in srgb,var(--pc) 26%,transparent)}
+.cinb[aria-pressed="false"]{color:var(--ink-soft)}
+body.pdcine .pdstage{flex:1 0 auto;width:100%;max-width:1040px;margin:0 auto;padding:clamp(22px,4vw,44px);display:flex;flex-direction:column;justify-content:center;font-size:17px;box-shadow:0 30px 80px -40px #000;background:rgba(255,255,255,.055)}
+body.pdcine .pdslide h2{font-size:clamp(24px,3.6vw,38px);line-height:1.12}
+body.pdcine .pdfoot{position:sticky;bottom:0;width:100%;max-width:1040px;margin:0 auto;padding:10px 12px;border-radius:18px;border:1px solid var(--glass-line);background:rgba(7,14,26,.86);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+body.pdcine .pdmodbar,body.pdcine .pdtoc{width:100%;max-width:1040px;margin-left:auto;margin-right:auto}
+@media (max-width:640px){.cinb span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.cinb{padding:0 10px}.cintitle{flex-basis:50%}}
+/* slide motion */
+@media (prefers-reduced-motion:no-preference){
+  body.pdcine:not(.cin-still) .pdstage.cin-r{animation:cin-r .55s cubic-bezier(.16,1,.3,1) both}
+  body.pdcine:not(.cin-still) .pdstage.cin-l{animation:cin-l .55s cubic-bezier(.16,1,.3,1) both}
+  body.pdcine:not(.cin-still) .pdstage.cin-r .pdslide>*,body.pdcine:not(.cin-still) .pdstage.cin-l .pdslide>*{animation:cin-rise .6s cubic-bezier(.16,1,.3,1) both;animation-delay:calc(.08s*var(--n,1))}
+  body.pdcine:not(.cin-still) .pdstage .pdslide>*:nth-child(1){--n:1}body.pdcine:not(.cin-still) .pdstage .pdslide>*:nth-child(2){--n:2}body.pdcine:not(.cin-still) .pdstage .pdslide>*:nth-child(3){--n:3}body.pdcine:not(.cin-still) .pdstage .pdslide>*:nth-child(4){--n:4}body.pdcine:not(.cin-still) .pdstage .pdslide>*:nth-child(n+5){--n:5}
+  body.pdcine:not(.cin-still) .pdstage.cin-r .pdpts li,body.pdcine:not(.cin-still) .pdstage.cin-r .pdflip,body.pdcine:not(.cin-still) .pdstage.cin-r .pdopt,body.pdcine:not(.cin-still) .pdstage.cin-l .pdpts li{animation:cin-rise .55s cubic-bezier(.16,1,.3,1) both;animation-delay:calc(.3s + var(--k,0)*.07s)}
+  body.pdcine:not(.cin-still) .pdopt.right{animation:cin-yes .5s ease both} body.pdcine:not(.cin-still) .pdopt.wrong{animation:cin-no .4s ease both}
+  body.pdcine:not(.cin-still) .pdflip.open{animation:cin-flip .45s cubic-bezier(.16,1,.3,1) both}
+  body.pdcine:not(.cin-still) .pdsegs button.now{animation:cin-now 1.8s ease-in-out infinite}
+  .btn.cin-pop{animation:cin-pop .6s cubic-bezier(.2,1.4,.4,1) both}
+  .cinsheetin{animation:cin-rise .4s cubic-bezier(.16,1,.3,1) both}
+}
+@keyframes cin-drift{to{transform:translate(18%,12%) scale(1.25)}}
+@keyframes cin-r{from{opacity:0;transform:translateX(42px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes cin-l{from{opacity:0;transform:translateX(-42px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes cin-rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes cin-yes{0%{transform:scale(1)}40%{transform:scale(1.025)}100%{transform:scale(1)}}
+@keyframes cin-no{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}60%{transform:translateX(5px)}}
+@keyframes cin-flip{from{transform:rotateX(-70deg);opacity:.3}to{transform:none;opacity:1}}
+@keyframes cin-now{50%{box-shadow:0 0 0 4px color-mix(in srgb,var(--pc) 34%,transparent)}}
+@keyframes cin-pop{0%{transform:scale(1)}45%{transform:scale(1.07);box-shadow:0 0 0 8px color-mix(in srgb,var(--pc) 30%,transparent)}100%{transform:scale(1)}}
+/* title card */
+.cinintro{position:fixed;inset:0;z-index:980;display:grid;place-items:center;background:#03070e;color:#fff;overflow:hidden;animation:cin-fade .35s ease both}
+.cinintro.out{opacity:0;transition:opacity .5s ease} .cinintro.quick,.cinintro.quick *{animation:none!important}
+.cincov{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.5;animation:cin-zoom 3.2s ease-out both}
+.cinshade{position:absolute;inset:0;background:radial-gradient(70% 60% at 50% 50%,rgba(3,7,14,.25),rgba(3,7,14,.92) 78%),linear-gradient(0deg,rgba(3,7,14,.9),transparent 55%)}
+.cintx{position:relative;text-align:center;padding:24px;max-width:900px}
+.cink{display:block;font-family:var(--fd);font-weight:800;font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:color-mix(in srgb,var(--pc) 60%,#fff);animation:cin-rise .7s .15s cubic-bezier(.16,1,.3,1) both}
+.cintx h2{font-family:var(--fd);font-size:clamp(32px,6.4vw,72px);line-height:1.04;margin:12px 0 10px;text-wrap:balance;color:#fff;animation:cin-title 1.1s .3s cubic-bezier(.16,1,.3,1) both}
+.cintx p{margin:0;font-size:clamp(15px,2vw,19px);color:#c9d4df;animation:cin-rise .7s .8s cubic-bezier(.16,1,.3,1) both}
+.cinline{display:block;height:3px;width:min(340px,60vw);margin:22px auto 0;border-radius:3px;background:linear-gradient(90deg,transparent,var(--pc),#fff,var(--pc),transparent);transform-origin:center;animation:cin-line 1.5s .5s cubic-bezier(.16,1,.3,1) both}
+.cinskip{position:absolute;right:20px;bottom:20px;min-height:40px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;font:inherit;font-family:var(--fd);font-weight:700;font-size:13px;cursor:pointer}
+@keyframes cin-fade{from{opacity:0}} @keyframes cin-zoom{from{transform:scale(1.18)}to{transform:scale(1.02)}}
+@keyframes cin-title{from{opacity:0;transform:scale(.92);letter-spacing:.08em;filter:blur(8px)}to{opacity:1;transform:none;letter-spacing:0;filter:none}}
+@keyframes cin-line{from{transform:scaleX(0);opacity:0}to{transform:scaleX(1);opacity:1}}
+/* pass burst */
+.cinburst{position:fixed;left:50%;top:42%;width:0;height:0;z-index:960;pointer-events:none}
+.cinburst i{position:absolute;width:9px;height:9px;border-radius:2px;background:var(--c);animation:cin-burst 1.5s var(--d) cubic-bezier(.1,.8,.3,1) both}
+@keyframes cin-burst{from{transform:rotate(var(--a)) translateX(0) scale(1);opacity:1}to{transform:rotate(var(--a)) translateX(var(--r)) scale(.3);opacity:0}}
+/* notebook */
+.nbcard{display:grid;grid-template-columns:auto 1fr;gap:16px;padding:18px;border-radius:var(--r-lg);border:1px solid var(--glass-line);background:linear-gradient(135deg,color-mix(in srgb,var(--pc) 16%,transparent),transparent 60%),var(--glass)}
+.nbic{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;background:color-mix(in srgb,var(--pc) 24%,transparent);color:color-mix(in srgb,var(--pc) 70%,var(--ink))}
+.nbic svg{width:28px;height:28px}
+.nbtx h3{font-family:var(--fd);font-size:20px;margin:2px 0 6px} .nbtx>p{margin:0 0 12px;color:var(--ink-soft);max-width:68ch}
+.nbbtns{display:flex;flex-wrap:wrap;gap:8px} .nbbtns .btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;text-decoration:none} .nbbtns .btn svg{width:18px;height:18px}
+.nbsteps{margin:12px 0 0;padding-left:20px;color:var(--ink-soft);font-size:14px;line-height:1.6}
+.nbst{min-height:1.2em;margin:8px 0 0;word-break:break-word}
+.nbadm{margin-top:12px;padding-top:12px;border-top:1px dashed var(--glass-line)} .nbadm label{display:block;font-family:var(--fd);font-weight:700;font-size:13px;margin-bottom:6px}
+.nbrow{display:flex;gap:8px;flex-wrap:wrap} .nbrow .uin{flex:1 1 260px}
+@media (max-width:560px){.nbcard{grid-template-columns:1fr}}
+.cinsheet{position:fixed;inset:0;z-index:950;display:grid;place-items:center;padding:16px;background:rgba(3,7,14,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);overflow-y:auto}
+.cinsheetin{width:min(760px,100%)}
+
 /* ---- Prototype Suite: notice bar, maintenance, update banner, refresh progress ---- */
 .suann{flex:none;display:flex;align-items:center;gap:10px;padding:8px 14px;font-size:14px;font-weight:600;color:var(--ink);background:var(--b4s);border-bottom:1px solid var(--glass-line);backdrop-filter:blur(14px)}
 .suann.warn{background:var(--b2s)}
@@ -2207,6 +2286,18 @@ body.su-mnt-host .top{box-shadow:inset 0 -3px 0 var(--b2)}
 .hotr{display:grid;grid-template-columns:1.1fr 1.3fr 1.3fr 1fr;gap:10px;padding:9px 0;border-top:1px solid var(--glass-line)}
 .hoth{font-family:var(--fd);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-faint);border-top:0}
 @media (max-width:700px){.hotr{grid-template-columns:1fr 1fr}.hoth{display:none}}
+.holink{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px;padding:8px 12px;border-radius:12px;background:var(--glass-2)}
+.holink span{font-weight:700;color:var(--ink-soft)}.holink a{color:var(--cyan);font-family:var(--fm);font-size:13px;word-break:break-all;flex:1;min-width:0}
+.hoact{display:grid;gap:0}
+.hotiles-s{margin:0}.hotiles-s .hotile b{font-size:22px}
+.hodot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ink-faint);margin-right:8px;vertical-align:middle}.hodot.on{background:var(--b3);box-shadow:0 0 0 3px var(--b3s)}
+.hobars{display:grid;grid-template-columns:repeat(14,1fr);gap:6px;align-items:end;height:130px}
+.hobar{display:grid;grid-template-rows:1fr auto auto;height:100%;text-align:center;font-size:11px}
+.hobar i{display:block;align-self:end;min-height:2px;border-radius:5px 5px 2px 2px;background:var(--cyan)}
+.hobar b{font-family:var(--fd);font-size:11.5px}.hobar small{color:var(--ink-faint)}
+.pfl-real{margin-bottom:0}
+.pfl-schx{margin-top:8px;background:none;border:0;color:inherit;opacity:.75;font:600 13px var(--fb);text-decoration:underline;cursor:pointer}
+.pfl-schmiss{margin:12px 0 0;padding:8px 14px;border-radius:12px;background:rgba(255,255,255,.1);font-size:14px;text-align:center}
 
 </style>
 
@@ -10545,6 +10636,145 @@ async function stPull(){ const id=await kvMeId(); if(!id) return;
   stReady=true; }
 if(SOLO&&apiTok()) setTimeout(stPull,300);
 
+/* =================== Course cinema: full-screen player, control toggles, motion, sound, and the featured course notebook ===================
+   Starting a course opens it edge to edge (browser full screen where allowed, a full-window stage otherwise) with a short title card.
+   Controls: Exit, Full screen, Sound, Motion, Notebook (plus the existing Contents and Listen). Keys: ← → move, F full screen, M sound, Esc exit.
+   Sounds are made in the browser (Web Audio), no files. Motion and sound follow the person's toggles and prefers-reduced-motion.
+   Featured notebook: school leaders paste one shared Gemini Notebook link per course (pdcfg/school .nb[courseId]); every participant
+   opens it and makes their own copy, or builds one from the downloadable resource pack. */
+const CIN={on:false,open:false,last:-1,lastCid:"",idle:null,ac:null,resFor:"",
+  sfx:(()=>{ try{ return localStorage.getItem("trellis.pdsfx")!=="0"; }catch(e){ return true; } })(),
+  mo:(()=>{ try{ return localStorage.getItem("trellis.pdmotion")!=="0"; }catch(e){ return true; } })()};
+const cinMotion=()=>CIN.mo&&!reduced();
+const CNI={exit:'<path d="M6 6l12 12M18 6 6 18"/>',fs:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',fsx:'<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',
+  snd:'<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',mute:'<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/>',
+  mo:'<path d="M12 3l2.2 5.6L20 9.3l-4.4 3.9 1.4 5.8L12 15.9 7 19l1.4-5.8L4 9.3l5.8-.7z"/>',nb:'<path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6z"/><path d="M6 3v18M3.5 7.5h5M3.5 12h5M3.5 16.5h5M11 8h5M11 12h5"/>',
+  dl:'<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',open:'<path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>'};
+const cni=k=>'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+CNI[k]+'</svg>';
+
+/* ---- sound (Web Audio, made here; nothing plays until the person has clicked) ---- */
+function cinAC(){ if(!CIN.sfx) return null; try{ if(!CIN.ac){ const A=window.AudioContext||window.webkitAudioContext; if(!A) return null; CIN.ac=new A(); } if(CIN.ac.state==="suspended") CIN.ac.resume().catch(()=>{}); return CIN.ac; }catch(e){ return null; } }
+function cinTone(f,at,dur,type,vol,to){ const a=cinAC(); if(!a) return; const t=a.currentTime+at, o=a.createOscillator(), g=a.createGain(); o.type=type||"sine"; o.frequency.setValueAtTime(f,t); if(to) o.frequency.exponentialRampToValueAtTime(to,t+dur);
+  g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol||0.08,t+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t+dur); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t+dur+0.05); }
+function cinNoise(at,dur,f0,f1,vol){ const a=cinAC(); if(!a) return; const t=a.currentTime+at, n=Math.floor(a.sampleRate*dur), b=a.createBuffer(1,n,a.sampleRate), d=b.getChannelData(0); for(let i=0;i<n;i++) d[i]=Math.random()*2-1;
+  const s=a.createBufferSource(), fl=a.createBiquadFilter(), g=a.createGain(); s.buffer=b; fl.type="bandpass"; fl.Q.value=0.9; fl.frequency.setValueAtTime(f0,t); fl.frequency.exponentialRampToValueAtTime(f1,t+dur);
+  g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol||0.05,t+dur*0.3); g.gain.exponentialRampToValueAtTime(0.0001,t+dur); s.connect(fl); fl.connect(g); g.connect(a.destination); s.start(t); s.stop(t+dur+0.05); }
+const CSFX={
+  open(){ cinNoise(0,1.1,180,2400,0.035); cinTone(98,0,1.9,"sawtooth",0.035); cinTone(146.8,0.05,1.9,"triangle",0.06); cinTone(196,0.35,1.6,"sine",0.07); cinTone(293.7,0.7,1.5,"sine",0.06); cinTone(587.3,1.0,1.3,"sine",0.035); },
+  next(){ cinNoise(0,0.28,500,3200,0.04); cinTone(520,0.02,0.16,"sine",0.03,780); },
+  back(){ cinNoise(0,0.26,3000,480,0.035); cinTone(700,0.02,0.16,"sine",0.025,460); },
+  ready(){ cinTone(659.3,0,0.22,"sine",0.06); cinTone(987.8,0.11,0.34,"sine",0.055); },
+  right(){ cinTone(523.3,0,0.14,"triangle",0.06); cinTone(659.3,0.09,0.14,"triangle",0.06); cinTone(784,0.18,0.3,"triangle",0.06); },
+  wrong(){ cinTone(233,0,0.2,"triangle",0.06,196); cinTone(185,0.14,0.28,"triangle",0.05,160); },
+  tick(){ cinTone(880,0,0.07,"sine",0.035); },
+  toggle(){ cinTone(440,0,0.08,"sine",0.04,620); },
+  win(){ [523.3,659.3,784,1046.5].forEach((f,i)=>cinTone(f,i*0.12,0.5,"triangle",0.06)); cinTone(1318.5,0.5,0.9,"sine",0.05); cinNoise(0.45,0.7,2500,7000,0.02); },
+  close(){ cinTone(392,0,0.18,"sine",0.04,262); } };
+function cinSfx(k){ if(!CIN.sfx||!CSFX[k]) return; try{ CSFX[k](); }catch(e){} }
+
+/* ---- full screen ---- */
+const cinFsOn=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+function cinFs(on){ try{ const d=document.documentElement; if(on&&!cinFsOn()){ const f=d.requestFullscreen||d.webkitRequestFullscreen; if(f){ const r=f.call(d); if(r&&r.catch) r.catch(()=>{}); } }
+  else if(!on&&cinFsOn()){ const x=document.exitFullscreen||document.webkitExitFullscreen; if(x){ const r=x.call(document); if(r&&r.catch) r.catch(()=>{}); } } }catch(e){} }
+document.addEventListener("fullscreenchange",()=>{ const b=$("#cinfs"); if(b){ b.innerHTML=cni(cinFsOn()?"fsx":"fs")+'<span>'+(cinFsOn()?"Exit full screen":"Full screen")+'</span>'; b.setAttribute("aria-pressed",String(cinFsOn())); } });
+function cinOff(){ if(!CIN.on) return; CIN.on=false; CIN.last=-1; document.body.classList.remove("pdcine","cin-idle"); clearTimeout(CIN.idle); cinFs(false); const x=$("#cinintro"); if(x) x.remove(); }
+function cinWake(){ if(!CIN.on) return; document.body.classList.remove("cin-idle"); clearTimeout(CIN.idle); CIN.idle=setTimeout(()=>{ if(CIN.on&&!PDU.toc) document.body.classList.add("cin-idle"); },3500); }
+["mousemove","keydown","touchstart","pointerdown"].forEach(ev=>document.addEventListener(ev,cinWake,{passive:true}));
+
+/* ---- the title card shown when a course starts ---- */
+function cinIntro(c){ const old=$("#cinintro"); if(old) old.remove(); const cov=coverOf(c), m=PDU.i<c.slides.length?modOf(c,PDU.i):null, quick=!cinMotion();
+  const d=document.createElement("div"); d.id="cinintro"; d.className="cinintro"+(quick?" quick":""); d.style.setProperty("--pc",c.col||"#2F9A55"); d.setAttribute("role","status");
+  d.innerHTML=(cov?'<img class="cincov" src="'+esc(cov)+'" alt="">':'')+'<div class="cinshade"></div><div class="cintx"><span class="cink">Trellis professional learning</span><h2>'+esc(c.title)+'</h2>'+(m?'<p>'+esc(m.tag)+' · '+esc(m.h)+'</p>':'')+'<span class="cinline"></span></div><button type="button" class="cinskip" data-cinskip="1">Skip</button>';
+  document.body.appendChild(d); cinSfx("open"); const end=()=>{ if(!d.isConnected) return; d.classList.add("out"); setTimeout(()=>d.remove(),quick?120:520); }; setTimeout(end,quick?700:2700); d.addEventListener("click",end); }
+
+/* ---- the player, dressed for cinema ---- */
+const _pdPlayCin=RENDER["pd-play"];
+RENDER["pd-play"]=function(){ _pdPlayCin(); const el=$("#v-pd-play"), c=pdCourse(PDU.cid);
+  if(!c||PDU.intro||!el.querySelector(".pdplayer")){ cinOff(); if(c&&PDU.intro) nbCard(el,c); return; }
+  const first=!CIN.on; CIN.on=true; document.body.classList.add("pdcine"); document.body.classList.toggle("cin-still",!cinMotion());
+  const pl=el.querySelector(".pdplayer"), head=pl.querySelector(".pdhead"), n=c.slides.length, nb=nbOf(c);
+  const back=head&&head.querySelector(".back"); if(back) back.remove();
+  if(head) head.insertAdjacentHTML("afterbegin",'<button type="button" class="cinb cinx" data-cinexit="1" aria-label="Exit the course player">'+cni("exit")+'<span>Exit</span></button><span class="cintitle">'+esc(c.title)+'</span>');
+  if(head) head.insertAdjacentHTML("beforeend",'<div class="cinctl" role="group" aria-label="Player controls">'+
+    '<button type="button" class="cinb" data-cinnb="1" aria-label="Course notebook">'+cni("nb")+'<span>Notebook</span></button>'+
+    '<button type="button" class="cinb'+(CIN.sfx?' on':'')+'" data-cinsfx="1" aria-pressed="'+CIN.sfx+'">'+cni(CIN.sfx?"snd":"mute")+'<span>Sound</span></button>'+
+    '<button type="button" class="cinb'+(CIN.mo?' on':'')+'" data-cinmo="1" aria-pressed="'+CIN.mo+'">'+cni("mo")+'<span>Motion</span></button>'+
+    '<button type="button" class="cinb" id="cinfs" data-cinfs="1" aria-pressed="'+cinFsOn()+'">'+cni(cinFsOn()?"fsx":"fs")+'<span>'+(cinFsOn()?"Exit full screen":"Full screen")+'</span></button></div>');
+  if(CIN.nbOpen) pl.insertAdjacentHTML("beforeend",'<div class="cinsheet" role="dialog" aria-label="Course notebook"><div class="cinsheetin">'+nbBody(c,nb)+'<div class="nextcta"><button type="button" class="btn quiet" data-cinnb="1">Close</button></div></div></div>');
+  const stage=pl.querySelector(".pdstage"), moved=CIN.lastCid===c.id&&CIN.last>=0&&CIN.last!==PDU.i;
+  if(stage&&cinMotion()&&(moved||first)){ stage.classList.add(PDU.i<CIN.last?"cin-l":"cin-r"); }
+  if(moved) cinSfx(PDU.i<CIN.last?"back":"next");
+  CIN.last=PDU.i; CIN.lastCid=c.id;
+  if(first||CIN.open){ CIN.open=false; cinIntro(c); }
+  if(PDU.res&&PDU.i>=n){ const k=c.id+":"+PDU.res.score+":"+PDU.res.right; if(CIN.resFor!==k){ CIN.resFor=k; cinSfx(PDU.res.pass?"win":"wrong"); if(PDU.res.pass&&cinMotion()) cinBurst(pl,c.col); } } else CIN.resFor="";
+  cinWake();
+};
+function cinBurst(pl,col){ const b=document.createElement("div"); b.className="cinburst"; b.setAttribute("aria-hidden","true"); let h=""; for(let i=0;i<36;i++){ const a=Math.random()*360, r=160+Math.random()*340; h+='<i style="--a:'+a.toFixed(0)+'deg;--r:'+r.toFixed(0)+'px;--d:'+(Math.random()*0.25).toFixed(2)+'s;--c:'+(i%3?col||"#2BD4F0":i%2?"#F5B83D":"#fff")+'"></i>'; } b.innerHTML=h; pl.appendChild(b); setTimeout(()=>b.remove(),1900); }
+/* Next unlocking gets a chime and a pulse */
+const _pdTickCin=pdTickUI; pdTickUI=function(c){ const b0=$("#pdnext"), was=b0?b0.disabled:null; _pdTickCin(c); const b=$("#pdnext"); if(CIN.on&&b&&was===true&&!b.disabled){ cinSfx("ready"); if(cinMotion()){ b.classList.remove("cin-pop"); void b.offsetWidth; b.classList.add("cin-pop"); } } };
+/* leaving the player by any route closes the cinema */
+const _navCin=nav; nav=function(v){ const r=_navCin(v); if(S.view!=="pd-play") cinOff(); return r; };
+
+/* ---- featured course notebook ---- */
+const NB_OK=u=>/^https:\/\/([a-z0-9-]+\.)*google\.com\/\S+$/i.test(String(u||"").trim());
+function nbOf(c){ const m=(PDC().nb||{})[c.id]; return m&&NB_OK(m.url)?{url:String(m.url).trim()}:null; }
+function nbPack(c){ const L=[], mods=pdMods(c), para=x=>String(x||"").trim();
+  L.push("# "+c.title+": course resource pack","",para(c.short),"","Use this file as a source in your own Gemini Notebook. It holds the course content, the reflection prompts and the research behind the course.","");
+  if((c.outcomes||[]).length){ L.push("## You will be able to",""); c.outcomes.forEach(o=>L.push("- "+o)); L.push(""); }
+  mods.forEach(m=>{ L.push("## "+m.tag+": "+m.h,""); if(m.sub) L.push(m.sub,"");
+    c.slides.slice(m.start,m.end).forEach(s=>{ if(s.t==="title") return; L.push("### "+(s.h||"Slide"),"");
+      if(s.body) L.push(para(s.body),""); (s.pts||[]).forEach(x=>L.push("- "+x)); if((s.pts||[]).length) L.push(""); if(s.note) L.push("> "+s.note,"");
+      if(s.t==="reveal") (s.cards||[]).forEach(cd=>L.push("- **"+cd[0]+"**: "+cd[1])), L.push("");
+      if(s.t==="sort"){ (s.cats||[]).forEach((ct,ci)=>L.push("- **"+ct+"**: "+(s.items||[]).filter(it=>it[1]===ci).map(it=>it[0]).join("; "))); L.push(""); }
+      if(s.t==="order"){ (s.items||[]).forEach((x,k)=>L.push((k+1)+". "+x)); L.push(""); }
+      if(s.t==="scenario"){ L.push("Situation: "+para(s.situation),""); (s.options||[]).forEach(o=>L.push("- "+o[0]+(o[2]?" ("+o[2]+")":""))); L.push(""); }
+      if(s.t==="check"){ L.push("Question: "+para(s.q),""); if(s.fb) L.push("Why: "+s.fb,""); }
+      if(s.t==="reflect") L.push("Reflection prompt: "+para(s.prompt),""); }); });
+  const refl=c.slides.filter(s=>s.t==="reflect"); if(refl.length){ L.push("## Reflection prompts",""); refl.forEach(s=>L.push("- "+para(s.prompt))); L.push(""); }
+  if((c.refs||[]).length){ L.push("## Research behind this course",""); c.refs.forEach(r=>L.push("- "+r[0]+(/^https:\/\//.test(r[1]||"")?" "+r[1]:""))); L.push(""); }
+  L.push("## Questions to ask your notebook","","- Summarise this course in five points I can share with my team.","- Turn the key ideas into a one-page plan for my classes next week.","- Quiz me on this course, one question at a time, and explain what I miss.","- Which of the research sources should I read first, and why?","- Draft an audio overview I can listen to on the way to school.","");
+  return L.join("\n"); }
+const nbPrompt=c=>"You are my study partner for the course \""+c.title+"\". Use only the sources in this notebook. First give me a five-point summary, then ask what I teach and help me turn one idea from the course into a plan for my own classes this week.";
+function nbBody(c,nb){ const adm=PD.admin&&!PDU.preview, cur=((PDC().nb||{})[c.id]||{}).url||"";
+  return '<div class="nbcard" style="--pc:'+esc(c.col||"#2F9A55")+'"><span class="nbic">'+cni("nb")+'</span><div class="nbtx"><span class="wm">Featured learning resource</span><h3>Course notebook</h3>'+
+    '<p>'+(nb?'A Gemini Notebook loaded with this course. Open the template, make your own copy, then ask it questions, make study guides and listen to an audio overview as you learn.':'Build your own Gemini Notebook for this course: download the resource pack, add it as a source in a new notebook, and start with the prompt below.')+'</p>'+
+    '<div class="nbbtns">'+(nb?'<a class="btn primary" href="'+esc(nb.url)+'" target="_blank" rel="noopener" data-nbopen="1">'+cni("open")+'Open the notebook template</a>':'')+
+      '<button type="button" class="btn'+(nb?'':' primary')+'" data-nbpack="'+esc(c.id)+'">'+cni("dl")+'Download the resource pack</button><button type="button" class="btn" data-nbprompt="'+esc(c.id)+'">'+cni("copy")+'Copy the starter prompt</button></div>'+
+    '<ol class="nbsteps">'+(nb?'<li>Open the template and choose to copy it, so the notebook is yours.</li><li>Keep it open beside the course and ask it about each module.</li><li>Add your own notes and class materials as sources.</li>':'<li>Download the resource pack.</li><li>Create a new Gemini Notebook and add the pack as a source.</li><li>Paste the starter prompt to begin.</li>')+'</ol>'+
+    '<p class="uhelp nbst" role="status"></p>'+
+    (adm?'<div class="nbadm"><label for="nburl-'+esc(c.id)+'">Shared notebook link for this course (school leaders)</label><div class="nbrow"><input class="uin" id="nburl-'+esc(c.id)+'" type="url" inputmode="url" placeholder="Paste the share link to your Gemini Notebook" value="'+esc(cur)+'"><button type="button" class="btn" data-nbsave="'+esc(c.id)+'">Save link</button></div><p class="uhelp">Make one notebook for the course, add the resource pack and your own sources, share it so anyone with the link can view, then paste the link here. Each participant copies it.</p></div>':'')+
+    '</div></div>'; }
+function nbCard(el,c){ if(el.querySelector(".nbcard")) return; const at=el.querySelector(".eplist")||el.querySelector(".bill.det"); const h='<div class="sect">Featured learning resource</div>'+nbBody(c,nbOf(c)); if(at) at.insertAdjacentHTML("afterend",h); else el.insertAdjacentHTML("beforeend",h); }
+async function nbSave(name,text){ try{ await (dlFn||DL_SHIM).save({filename:name,data:new Blob([text],{type:"text/markdown"})}); return "Saved "+name+". Add it to your notebook as a source."; }catch(e){ return e&&e.code==="declined"?"Download cancelled.":"The download didn’t start. Try again."; } }
+async function nbCopy(text){ try{ await navigator.clipboard.writeText(text); return "Starter prompt copied. Paste it into your notebook."; }catch(e){ return text; } }
+
+/* ---- events ---- */
+function cinClick(t){
+  let e; const q=s=>t.closest(s), say=(m,from)=>{ const s=(from||document).querySelector(".nbst"); if(s) s.textContent=m; };
+  /* starting or resuming a course: ask for full screen while the click is still fresh, then let the player handle it */
+  if((e=q("[data-pdbegin],[data-pdplay],[data-pdmod]"))){ if(e.disabled) return false; CIN.open=true; cinAC(); cinFs(true); return false; }
+  if(q("[data-cinskip]")) return true;
+  if(q("[data-cinexit]")){ const c=pdCourse(PDU.cid); cinSfx("close"); stopTick(); pdHush(); try{ pdSave(true); }catch(x){} CIN.nbOpen=false; PDU.intro=true; cinOff(); RENDER["pd-play"](); enter($("#v-pd-play")); $("#main").scrollTop=0; return true; }
+  if(q("[data-cinfs]")){ cinFs(!cinFsOn()); cinSfx("toggle"); return true; }
+  if(q("[data-cinsfx]")){ if(CIN.sfx) cinSfx("toggle"); CIN.sfx=!CIN.sfx; try{ localStorage.setItem("trellis.pdsfx",CIN.sfx?"1":"0"); }catch(x){} if(CIN.sfx) cinSfx("toggle"); RENDER["pd-play"](); return true; }
+  if(q("[data-cinmo]")){ CIN.mo=!CIN.mo; try{ localStorage.setItem("trellis.pdmotion",CIN.mo?"1":"0"); }catch(x){} cinSfx("toggle"); RENDER["pd-play"](); return true; }
+  if(q("[data-cinnb]")){ CIN.nbOpen=!CIN.nbOpen; cinSfx("toggle"); RENDER["pd-play"](); return true; }
+  if((e=q("[data-nbpack]"))){ const c=pdCourse(e.dataset.nbpack), box=e.closest(".nbcard"); if(c) nbSave(c.title.replace(/[^\w\- ]+/g,"").trim().replace(/\s+/g,"-")+"-resource-pack.md",nbPack(c)).then(m=>say(m,box)); return true; }
+  if((e=q("[data-nbprompt]"))){ const c=pdCourse(e.dataset.nbprompt), box=e.closest(".nbcard"); if(c) nbCopy(nbPrompt(c)).then(m=>say(m,box)); return true; }
+  if((e=q("[data-nbsave]"))){ const id=e.dataset.nbsave, box=e.closest(".nbcard"), inp=box.querySelector(".nbadm input"), u=String(inp.value||"").trim();
+    if(u&&!NB_OK(u)){ say("Paste the share link from Gemini Notebook. It starts with https:// and is on google.com.",box); return true; }
+    const C=PDC(), nb=Object.assign({},C.nb||{}); if(u) nb[id]={url:u}; else delete nb[id]; PD.cfg=Object.assign(C,{nb}); pdSaveCfg(); RENDER["pd-play"](); say(u?"Saved. Participants now see this notebook on the course.":"Link removed."); return true; }
+  /* activity sounds: let the player handle the click, then listen to what it decided */
+  if(CIN.on&&(e=q("[data-pdchk],[data-pdscen]"))){ const k=e.dataset.pdchk!==undefined?'[data-pdchk="'+e.dataset.pdchk+'"]':'[data-pdscen="'+e.dataset.pdscen+'"]'; setTimeout(()=>{ const b=document.querySelector("#v-pd-play "+k); if(b) cinSfx(b.classList.contains("right")?"right":b.classList.contains("wrong")?"wrong":"tick"); },0); return false; }
+  if(CIN.on&&q("[data-pdflip],[data-pditem],[data-pdcat],[data-pdord],[data-pdtoc],[data-pdnarr]")){ cinSfx("tick"); return false; }
+  return false;
+}
+document.addEventListener("keydown",e=>{ if(!CIN.on||e.metaKey||e.ctrlKey||e.altKey) return; const t=e.target, typing=t&&t.matches&&t.matches("input,textarea,select,[contenteditable]"); if(typing) return;
+  const c=pdCourse(PDU.cid); if(!c) return; const click=s=>{ const b=document.querySelector(s); if(b&&!b.disabled){ e.preventDefault(); b.click(); } };
+  if(e.key==="ArrowRight") click("#pdnext"); else if(e.key==="ArrowLeft") click('.pdfoot [data-pdgo="'+(PDU.i-1)+'"]');
+  else if(e.key==="f"||e.key==="F") click("[data-cinfs]"); else if(e.key==="m"||e.key==="M") click("[data-cinsfx]");
+  else if(e.key==="Escape"&&!cinFsOn()){ if(CIN.nbOpen) click(".cinsheet [data-cinnb]"); else click("[data-cinexit]"); } });
+
 /* =================== Motion across every page (Dec 2026) ===================
    A thin progress line on each move between pages, cards and rows that ease in as they scroll into view,
    and small press, hover and selection responses (pd.css). Nothing here hides content: an element is only
@@ -10569,7 +10799,7 @@ if(SOLO&&apiTok()) setTimeout(stPull,300);
    Supabase `bridge` schema (bridge.releases, bridge.refresh_runs). Trellis reads them through trellis-host /v1/public/status.
    See suite/PROTOTYPE-SUITE.md. */
 const TRELLIS_VERSION="0.9.0";
-const TRELLIS_BUILD="20261214.0547";   /* stamped by build.py: YYYYMMDD.HHMM (UTC) */
+const TRELLIS_BUILD="20261214.1641";   /* stamped by build.py: YYYYMMDD.HHMM (UTC) */
 const THOST="https://hyxiagexyptzvetqjmnj.supabase.co/functions/v1/trellis-host";
 const SU={st:null,first:true,host:null,run:null,arm:0,armT:0,ban:null,cd:0,cdT:0,t0:Date.now(),poll:0};
 const suBuilt=()=>/^\d{8}\.\d{4}$/.test(TRELLIS_BUILD);
@@ -10712,6 +10942,43 @@ if(SOLO){ suResume(); setTimeout(suStatus,1200); SU.poll=setInterval(()=>{ if(!d
   setInterval(()=>{ if(SU.st&&SU.st.maintenance&&!SU.host&&!document.hidden) suStatus(); },30e3); }
 /* a small handle for the Prototype Suite (and for tests): which build is this, and refresh on demand */
 window.TrellisSuite={app:"trellis",version:TRELLIS_VERSION,build:TRELLIS_BUILD,status:()=>suStatus(),refresh:m=>suRefresh(m==="full"?"full":"quick")};
+/* presence: a signed-in page says it is open every 2 minutes while in view, so the master host sees who is online */
+function suPing(){ if(!SOLO||!apiTok()||document.hidden) return; try{ fetch(THOST+"/v1/ping",{method:"POST",headers:{authorization:"Bearer "+apiTok()},keepalive:true}).catch(()=>{}); }catch(e){} }
+if(SOLO){ setTimeout(suPing,4000); setInterval(suPing,2*60e3); document.addEventListener("visibilitychange",()=>{ if(!document.hidden&&Date.now()-(SU.pingAt||0)>60e3){ SU.pingAt=Date.now(); suPing(); } }); }
+
+/* =================== A web address for each school ===================
+   Every school on the network has its own link: <site>/<slug>/ (for example .../trellis-beta/ris/).
+   GitHub Pages answers that path with 404.html, which sends the browser to <site>/?school=<slug>
+   (Cloudflare Pages can do the same with one _redirects line). Trellis then shows the school's name and logo on
+   sign-in and remembers the school on this device. Branding comes from trellis-host /v1/public/school. */
+const SCH={slug:"",info:null,miss:false};
+const SCH_RE=/^[a-z0-9][a-z0-9-]{1,58}$/;
+/* the site's own address (no school, no query), e.g. https://thetomorrowteacher.github.io/trellis-beta/ */
+const schBase=()=>location.origin+location.pathname.replace(/[^/]*$/,"");
+const schLink=slug=>schBase()+slug+"/";
+function schFromUrl(){ let q=""; try{ q=(new URL(location.href).searchParams.get("school")||"").toLowerCase(); }catch(e){}
+  if(q&&SCH_RE.test(q)){ try{ localStorage.setItem("trellis.school",q); const u=new URL(location.href); u.searchParams.delete("school"); history.replaceState(history.state,"",u.toString()); }catch(e){} return q; }
+  try{ const k=localStorage.getItem("trellis.school")||""; return SCH_RE.test(k)?k:""; }catch(e){ return ""; } }
+async function schLoad(){ if(!SOLO) return; SCH.slug=schFromUrl(); if(!SCH.slug) return;
+  try{ const r=await fetch(THOST+"/v1/public/school?slug="+encodeURIComponent(SCH.slug),{cache:"no-store"});
+    if(r.status===404){ SCH.miss=true; try{ localStorage.removeItem("trellis.school"); }catch(e){} }
+    else if(r.ok){ SCH.info=(await r.json()).school||null; } }catch(e){}
+  if(S.view==="login") RENDER.login(); }
+function schForget(){ SCH.slug=""; SCH.info=null; SCH.miss=false; try{ localStorage.removeItem("trellis.school"); }catch(e){} if(S.view==="login") RENDER.login(); }
+/* sign-in page: the school's name and logo, its colour, and a way out for someone at another school */
+const _loginSch=RENDER.login; RENDER.login=function(){ _loginSch(); const el=$("#v-login"), inner=el&&el.querySelector(".pfl-inner"); if(!inner) return;
+  const I=SCH.info;
+  if(SCH.miss){ inner.querySelector(".pfl-card").insertAdjacentHTML("beforebegin",'<p class="pfl-schmiss" role="status">That school link isn’t on Trellis. Check the link your school sent, or sign in below.</p>'); SCH.miss=false; return; }
+  if(!I) return;
+  const pfl=el.querySelector(".pfl"); if(pfl&&I.color_primary&&!LG.role) pfl.style.setProperty("--rc",I.color_primary);
+  const old=inner.querySelector(".pfl-school"); if(old) old.remove();
+  const sel=inner.querySelector(".pfl-sel"); if(sel) sel.hidden=true;
+  const logo=I.logo_url&&/^https:\/\//.test(I.logo_url)?'<img src="'+esc(I.logo_url)+'" alt="'+esc(I.short_name||I.name)+' logo">':'';
+  inner.querySelector(".pfl-tag").insertAdjacentHTML("afterend",'<div class="pfl-school pfl-real">'+logo+'<span>'+esc(I.name)+'</span></div>'+
+    (I.active===false?'<p class="pfl-schmiss" role="status">'+esc(I.name)+' is paused on Trellis right now. Ask your school when it will be back.</p>':'')+
+    '<button type="button" class="pfl-schx" data-schforget>Not from '+esc(I.short_name||I.name)+'?</button>'); };
+document.addEventListener("click",e=>{ const t=e.target; if(t.closest&&t.closest("[data-schforget]")){ e.stopImmediatePropagation(); schForget(); } },true);
+if(SOLO) schLoad();
 
 /* =================== Master host: control of the whole Trellis network (as in PFLX) ===================
    Only people listed in trellis.hosts see this. Everything goes through the trellis-host edge function, which checks
@@ -10744,7 +11011,7 @@ function hoOpen(){ if(!SU.host) return; if(S.portal!=="admin"){ S.portal="admin"
 const _suHeaderH=suHeader; suHeader=function(){ _suHeaderH(); hoStar(); };
 
 /* ---------- loading ---------- */
-const HSRC={over:["/v1/overview"],schools:["/v1/schools"],people:["/v1/schools","PEOPLE"],sessions:["/v1/sessions"],feedback:["/v1/feedback"],network:["/v1/settings"],updates:["/v1/suite","/v1/releases?app=trellis"],hosts:["/v1/hosts","/v1/audit"]};
+const HSRC={over:["/v1/overview","/v1/activity"],schools:["/v1/schools"],people:["/v1/schools","PEOPLE"],sessions:["/v1/sessions"],feedback:["/v1/feedback"],network:["/v1/settings"],updates:["/v1/suite","/v1/releases?app=trellis"],hosts:["/v1/hosts","/v1/audit"]};
 async function hoLoad(tab,force){ const need=HSRC[tab].filter(p=>force||HO.data[p]===undefined); if(!need.length||HO.load[tab]) return; HO.load[tab]=1;
   try{ await Promise.all(need.map(async p=>{ const path=p==="PEOPLE"?"/v1/people?"+(HO.school?"school="+HO.school+"&":"")+(HO.q?"q="+encodeURIComponent(HO.q):""):p; HO.data[p]=await hoApi(path); })); HO.err=""; }
   catch(e){ HO.err=e.message; if(e.status===403){ SU.host=null; } }
@@ -10763,7 +11030,7 @@ RENDER.host=function(){ const el=$("#v-host");
   hoLoad(HO.tab);
   const tabs='<div class="seg hoseg" role="tablist">'+HTABS.map(t=>'<button type="button" role="tab" data-hotab="'+t[0]+'" aria-selected="'+(HO.tab===t[0])+'">'+t[1]+'</button>').join("")+'</div>';
   const msg=(HO.err?'<p class="homsg err" role="alert">'+esc(HO.err)+'</p>':'')+(HO.msg?'<p class="homsg" role="status">'+esc(HO.msg)+'</p>':'');
-  const pin=HO.pin?'<div class="card hopin" role="alert"><div class="ulabel">PIN for '+esc(HO.pin.who)+'</div><p class="hopinv">'+esc(HO.pin.pin)+'</p><p class="note">Give this PIN to them yourself. Trellis shows it only now and doesn’t keep it. They sign in with their email and this PIN.</p><button type="button" class="btn" data-hopinx>I’ve noted it</button></div>':'';
+  const pin=HO.pin?'<div class="card hopin" role="alert"><div class="ulabel">PIN for '+esc(HO.pin.who)+'</div><p class="hopinv">'+esc(HO.pin.pin)+'</p>'+(HO.pin.link?'<p class="note">Their school’s sign-in link: <a href="'+esc(HO.pin.link)+'" target="_blank" rel="noopener">'+esc(HO.pin.link)+'</a></p>':'')+'<p class="note">Give this PIN to them yourself. Trellis shows it only now and doesn’t keep it. They sign in with their email and this PIN.</p><button type="button" class="btn" data-hopinx>I’ve noted it</button></div>':'';
   let body=""; try{ body=(HTAB_R[HO.tab]||(()=>""))(); }catch(e){ body='<p class="note">This part didn’t draw: '+esc(e.message)+'</p>'; }
   el.innerHTML='<p class="lede">Run the whole Trellis network: schools, people, sign-ins, notices, features and updates. Signed in as '+esc((HO.me&&HO.me.me&&HO.me.me.name)||"host")+' · '+(SU.host.tier==="master"?"Master host":"Network host")+'.</p>'+tabs+msg+pin+body; };
 const hWait=p=>HO.data[p]===undefined?'<p class="note">Loading…</p>':"";
@@ -10771,16 +11038,16 @@ const hTile=(n,l,sub)=>'<div class="hotile"><b>'+esc(n==null?"–":n)+'</b><span
 const HTAB_R={
  over(){ const d=HO.data["/v1/overview"]; if(!d) return hWait("/v1/overview"); const o=d.overview||{}, st=d.settings||{}, r=d.release;
   return '<div class="hotiles">'+hTile(o.schools,"Schools",o.schools_paused?o.schools_paused+" paused":"")+hTile(o.people,"People with access",o.admins+" admins · "+o.educators+" educators · "+o.parents+" parents · "+o.students+" students")+
-   hTile(o.online,"Online now","last 15 minutes")+hTile(o.active7,"Active this week")+hTile(o.sessions,"Open sign-ins")+hTile(o.learners,"Learners")+hTile(o.pd_records,"PD records")+hTile(o.feedback_new,"New feedback",o.feedback+" in all")+hTile(o.data_docs,"Saved school documents")+hTile(o.locked,"Locked sign-ins","too many wrong PINs")+'</div>'+
+   (()=>{ const c=(HO.data["/v1/activity"]||{}).counts; return c?hTile(c.now5,"Online now","last 5 minutes · "+c.now15+" in 15 min")+hTile(c.today,"Active today",c.signins_today+" sign-ins today")+hTile(c.d7,"Active this week",c.d30+" this month"):hTile(o.online,"Online now","last 15 minutes")+hTile(o.active7,"Active this week"); })()+hTile(o.sessions,"Open sign-ins")+hTile(o.learners,"Learners")+hTile(o.pd_records,"PD records")+hTile(o.feedback_new,"New feedback",o.feedback+" in all")+hTile(o.data_docs,"Saved school documents")+hTile(o.locked,"Locked sign-ins","too many wrong PINs")+'</div>'+
    '<div class="card hocard"><div class="ulabel">Network status</div><div class="horow"><span>Notice bar</span>'+hOn(st.announcement&&st.announcement.on,"Showing","Off")+'</div><div class="horow"><span>Maintenance</span>'+hOn(!(st.maintenance&&st.maintenance.on),"Open","On: only hosts can work")+'</div>'+
    '<div class="horow"><span>Live release</span><span>'+(r?esc(r.version)+(r.patch?" · patch "+r.patch:"")+" · "+esc(r.title)+" · "+hD(r.published_at):"None published yet")+'</span></div><div class="horow"><span>This page</span><span>Trellis '+TRELLIS_VERSION+' · build '+esc(TRELLIS_BUILD)+'</span></div>'+
-   '<div class="hobtns"><button type="button" class="btn" data-hotab="network">Notices and features</button><button type="button" class="btn" data-hotab="updates">Updates</button><button type="button" class="btn" data-horef="over">Reload numbers</button></div></div>'; },
+   '<div class="hobtns"><button type="button" class="btn" data-hotab="network">Notices and features</button><button type="button" class="btn" data-hotab="updates">Updates</button><button type="button" class="btn" data-horef="over">Reload numbers</button></div></div>'+hoActivity(); },
  schools(){ const d=HO.data["/v1/schools"]; if(!d) return hWait("/v1/schools"); const L=d.schools||[];
   const f=HO.sch, nf=HO.newSch;
   let h='<div class="hobtns"><button type="button" class="btn primary" data-honewsch>Add a school</button><button type="button" class="btn" data-horef="schools">Reload</button></div>';
   if(nf) h+='<div class="card hocard"><div class="ulabel">New school</div><label class="hof"><span>School name</span><input class="uin" data-hon="name" value="'+esc(nf.name)+'" maxlength="120"></label><label class="hof"><span>Web name (letters, numbers, dashes)</span><input class="uin" data-hon="slug" value="'+esc(nf.slug)+'" maxlength="60" placeholder="e.g. ruamrudee"></label><label class="hof"><span>Short name (optional)</span><input class="uin" data-hon="short_name" value="'+esc(nf.short_name)+'" maxlength="40"></label><div class="hobtns"><button type="button" class="btn primary" data-hosavesch="new">Add school</button><button type="button" class="btn" data-hocancel>Cancel</button></div></div>';
   h+='<div class="holist">'+L.map(s=>{ const open=f&&f.id===s.id;
-    return '<div class="card hocard'+(open?" open":"")+'"><button type="button" class="hohead" data-hosch="'+s.id+'" aria-expanded="'+open+'"><span class="hosw" style="background:'+esc(s.color_primary||"var(--glass-2)")+'"></span><span class="hoh1"><b>'+esc(s.name)+'</b><small>'+esc(s.slug)+' · '+esc((HPLANS.find(p=>p[0]===s.plan)||[0,s.plan])[1])+' · '+s.people+' people · '+s.admins+' admins · '+s.learners+' learners · last sign-in '+hD(s.last_seen)+'</small></span>'+hOn(s.active,"Active","Paused")+'</button>'+(open?hoSchForm(s,f):"")+'</div>'; }).join("")+'</div>';
+    return '<div class="card hocard'+(open?" open":"")+'"><button type="button" class="hohead" data-hosch="'+s.id+'" aria-expanded="'+open+'"><span class="hosw" style="background:'+esc(s.color_primary||"var(--glass-2)")+'"></span><span class="hoh1"><b>'+esc(s.name)+'</b><small>'+esc(schLink(s.slug).replace(/^https?:\/\//,""))+' · '+esc((HPLANS.find(p=>p[0]===s.plan)||[0,s.plan])[1])+' · '+s.people+' people · '+s.admins+' admins · '+s.learners+' learners · last sign-in '+hD(s.last_seen)+'</small></span>'+hOn(s.active,"Active","Paused")+'</button>'+(open?hoSchForm(s,f):"")+'</div>'; }).join("")+'</div>';
   return h; },
  people(){ const sd=HO.data["/v1/schools"], d=HO.data["PEOPLE"]; const S2=(sd&&sd.schools)||[];
   let h='<div class="hofilter"><select class="uin" data-hoschool aria-label="School"><option value="">Every school</option>'+S2.map(s=>'<option value="'+s.id+'"'+(HO.school===s.id?" selected":"")+'>'+esc(s.name)+'</option>').join("")+'</select><input class="uin" type="search" data-hoq value="'+esc(HO.q)+'" placeholder="Search names and emails" aria-label="Search people"><button type="button" class="btn primary" data-honewper>Add a person</button></div>';
@@ -10822,7 +11089,7 @@ const HTAB_R={
   return h; }};
 function hRoles(sel,attr){ return '<fieldset class="hof hochks"><legend>Roles</legend>'+HROLES.map(r=>'<label class="hochk"><input type="checkbox" data-'+attr+'="'+r[0]+'"'+((sel||[]).includes(r[0])?" checked":"")+'> '+r[1]+'</label>').join("")+'</fieldset>'; }
 function hoSchForm(s,f){ const ft=f.features||{};
-  return '<div class="hobodyx"><div class="hogrid"><label class="hof"><span>Name</span><input class="uin" data-hos="name" value="'+esc(f.name)+'" maxlength="120"></label><label class="hof"><span>Short name</span><input class="uin" data-hos="short_name" value="'+esc(f.short_name||"")+'" maxlength="40"></label></div>'+
+  return '<div class="hobodyx"><div class="holink"><span>School link</span><a href="'+esc(schLink(s.slug))+'" target="_blank" rel="noopener">'+esc(schLink(s.slug))+'</a><button type="button" class="mini" data-hocopy="'+esc(schLink(s.slug))+'">Copy link</button></div><div class="hogrid"><label class="hof"><span>Name</span><input class="uin" data-hos="name" value="'+esc(f.name)+'" maxlength="120"></label><label class="hof"><span>Short name</span><input class="uin" data-hos="short_name" value="'+esc(f.short_name||"")+'" maxlength="40"></label></div>'+
    '<label class="hof"><span>Logo link (https)</span><input class="uin" data-hos="logo_url" value="'+esc(f.logo_url||"")+'" maxlength="600"></label><div class="hogrid"><label class="hof"><span>Main colour</span><input class="uin" data-hos="color_primary" value="'+esc(f.color_primary||"")+'" maxlength="7" placeholder="#1E7B45"></label><label class="hof"><span>Second colour</span><input class="uin" data-hos="color_secondary" value="'+esc(f.color_secondary||"")+'" maxlength="7" placeholder="#F2B705"></label><label class="hof"><span>Plan</span><select class="uin" data-hos="plan">'+HPLANS.map(p=>'<option value="'+p[0]+'"'+(f.plan===p[0]?" selected":"")+'>'+p[1]+'</option>').join("")+'</select></label></div>'+
    '<fieldset class="hof hochks"><legend>Features at this school</legend>'+HFEAT.map(x=>'<label class="hochk"><input type="checkbox" data-hosf="'+x[0]+'"'+(ft[x[0]]!==false?" checked":"")+'> '+x[1]+'</label>').join("")+'</fieldset>'+
    '<label class="hof"><span>Notes (only hosts see these)</span><textarea class="uta" rows="2" maxlength="2000" data-hos="notes">'+esc(f.notes||"")+'</textarea></label>'+
@@ -10831,12 +11098,27 @@ function hoPerForm(p,S2){ const f=HO.per;
   return '<div class="hobodyx"><div class="hogrid"><label class="hof"><span>Name</span><input class="uin" data-hope="name" value="'+esc(f.name)+'" maxlength="120"></label><label class="hof"><span>School</span><select class="uin" data-hope="institution_id">'+S2.map(s=>'<option value="'+s.id+'"'+(f.institution_id===s.id?" selected":"")+'>'+esc(s.name)+'</option>').join("")+'</select></label></div>'+hRoles(f.roles,"hoperole")+
    '<p class="note">'+(p.pin_set_at?"PIN set "+hDT(p.pin_set_at):"No PIN yet")+' · joined '+hDT(p.created_at)+'</p>'+
    '<div class="hobtns"><button type="button" class="btn primary" data-hosaveper="'+p.id+'">Save</button><button type="button" class="btn" data-hopinreset="'+p.id+'">'+hArm("pin"+p.id,"Make a new PIN","Press again: replace their PIN")+'</button><button type="button" class="btn" data-hosignout="'+p.id+'">Sign out everywhere</button><button type="button" class="btn hodanger" data-hoactive="'+p.id+'">'+(p.active?hArm("off"+p.id,"Remove access","Press again: remove access"):"Give access back")+'</button></div></div>'; }
+/* live activity on the overview: who is online, how many are active, the last 14 days, and what people did */
+const HFEED={signin:["Signed in","to the {} portal"],save:["Saved","{}"],pd:["Worked on a course","{}"],pd_done:["Finished a course","{}"],feedback:["Sent feedback","{}"],joined:["Got access","as {}"],host:["Host action","{}"]};
+const HPORT={admin:"Administrator",educator:"Educator",parent:"Parent",student:"Student",teacher:"Teacher"};
+function hoActivity(){ const a=HO.data["/v1/activity"]; if(!a) return '<div class="card hocard"><div class="ulabel">Live activity</div>'+hWait("/v1/activity")+'</div>';
+  const c=a.counts||{}, max=Math.max(1,...(a.daily||[]).map(d=>d.people));
+  const online='<div class="card hocard"><div class="ulabel">Online now <span class="chip">'+(a.online||[]).length+'</span></div><p class="note">Signed-in people with Trellis open in the last 15 minutes. Updates every 30 seconds.</p>'+
+   ((a.online||[]).length?(a.online||[]).map(o=>'<div class="horow"><span><span class="hodot'+(Date.now()-new Date(o.last_seen)<5*60e3?' on':'')+'"></span><b>'+esc(o.name)+'</b> '+esc(HPORT[o.portal]||o.portal||"")+'<small>'+esc(o.school)+' · signed in '+hD(o.since)+'</small></span><span>'+hD(o.last_seen)+'</span></div>').join(""):'<p class="note">Nobody is online right now.</p>')+'</div>';
+  const today='<div class="card hocard"><div class="ulabel">Today</div><div class="hotiles hotiles-s">'+hTile(c.signins_today,"Sign-ins")+hTile(c.saves_today,"Saved changes")+hTile(c.pd_today,"PD course updates")+hTile(c.feedback_today,"Feedback sent")+hTile(c.pd_done30,"Courses finished","last 30 days")+hTile(c.new7,"New people","last 7 days")+'</div></div>';
+  const trend='<div class="card hocard"><div class="ulabel">Active people, last 14 days</div><div class="hobars" role="img" aria-label="Active people per day for the last 14 days">'+(a.daily||[]).map(d=>'<div class="hobar" title="'+esc(d.day)+': '+d.people+'"><i style="height:'+Math.round(d.people/max*100)+'%"></i><b>'+d.people+'</b><small>'+esc(new Date(d.day+"T12:00:00Z").toLocaleDateString([], {weekday:"narrow"}))+'</small></div>').join("")+'</div>'+
+   ((a.portals||[]).length?'<p class="note">This week by portal: '+(a.portals||[]).map(p=>esc(HPORT[p.portal]||p.portal)+' '+p.people).join(" · ")+'</p>':'')+'<p class="note">Counts start from when presence tracking began (14 Dec 2026).</p></div>';
+  const sch='<div class="card hocard"><div class="ulabel">Schools this week</div>'+(a.schools||[]).map(x=>'<div class="horow"><span><b>'+esc(x.name)+'</b><small>'+esc(schLink(x.slug).replace(/^https?:\/\//,""))+'</small></span><span>'+x.active7+' active · last '+hD(x.last_at)+'</span></div>').join("")+'</div>';
+  const feed='<div class="card hocard"><div class="ulabel">Recent activity</div>'+((a.feed||[]).length?(a.feed||[]).map(f=>{ const L=HFEED[f.kind]||[f.kind,"{}"], w=f.kind==="signin"?(HPORT[f.what]||f.what):f.what; return '<div class="horow"><span><b>'+esc(f.who||"Someone")+'</b> '+esc(L[0].toLowerCase())+'<small>'+esc(L[1].replace("{}",w||""))+(f.school?" · "+esc(f.school):"")+'</small></span><span>'+hD(f.at)+'</span></div>'; }).join(""):'<p class="note">Nothing yet.</p>')+'</div>';
+  return '<div class="hoact">'+online+today+trend+sch+feed+'</div>'; }
+setInterval(()=>{ if(S.view==="host"&&HO.tab==="over"&&!document.hidden){ delete HO.data["/v1/activity"]; hoLoad("over"); } },30e3);
 function hoStatusPaint(){ /* the live status changed while the console is open */ if(HO.tab==="over"||HO.tab==="network"){ delete HO.data["/v1/overview"]; } }
 
 /* ---------- actions ---------- */
 function hoClick(t){ let b;
   if((b=t.closest("[data-hotab]"))){ HO.tab=b.dataset.hotab; HO.msg=""; HO.err=""; RENDER.host(); return true; }
   if((b=t.closest("[data-horef]"))){ HSRC[b.dataset.horef].forEach(p=>{ delete HO.data[p]; }); HO.msg=""; RENDER.host(); return true; }
+  if((b=t.closest("[data-hocopy]"))){ const v=b.dataset.hocopy; (navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(()=>{ b.textContent="Copied"; },()=>{ b.textContent="Select the link to copy it"; }); return true; }
   if(t.closest("[data-hopinx]")){ HO.pin=null; RENDER.host(); return true; }
   if(t.closest("[data-hocancel]")){ HO.newSch=null; HO.newPer=null; RENDER.host(); return true; }
   /* schools */
@@ -10852,10 +11134,10 @@ function hoClick(t){ let b;
   if(t.closest("[data-honewper]")){ const L=(HO.data["/v1/schools"]||{}).schools||[]; HO.newPer={institution_id:HO.school||(L[0]&&L[0].id)||"",name:"",email:"",roles:["educator"]}; RENDER.host(); return true; }
   if((b=t.closest("[data-hoper]"))){ const id=b.dataset.hoper, p=(HO.data["PEOPLE"].people||[]).find(x=>x.id===id); HO.per=HO.per&&HO.per.id===id?null:{id,name:p.name,roles:(p.roles||[]).slice(),institution_id:p.institution_id}; RENDER.host(); return true; }
   if((b=t.closest("[data-hosaveper]"))){ const id=b.dataset.hosaveper;
-    if(id==="new"){ const f=HO.newPer; hoDo(()=>hoApi("/v1/people",{method:"POST",body:f}),j=>{ HO.newPer=null; HO.pin={who:j.person.name+" ("+j.person.email+")",pin:j.pin}; return "Added "+j.person.name+"."; },["PEOPLE","/v1/schools","/v1/overview"]); return true; }
+    if(id==="new"){ const f=HO.newPer; hoDo(()=>hoApi("/v1/people",{method:"POST",body:f}),j=>{ HO.newPer=null; const sc=((HO.data["/v1/schools"]||{}).schools||[]).find(x=>x.id===f.institution_id); HO.pin={who:j.person.name+" ("+j.person.email+")",pin:j.pin,link:sc?schLink(sc.slug):""}; return "Added "+j.person.name+"."; },["PEOPLE","/v1/schools","/v1/overview"]); return true; }
     const f=HO.per; hoDo(()=>hoApi("/v1/people/"+id,{method:"PATCH",body:{name:f.name,roles:f.roles,institution_id:f.institution_id}}),"Saved "+f.name+".",["PEOPLE"]); return true; }
   if((b=t.closest("[data-hopinreset]"))){ const id=b.dataset.hopinreset; if(!hoArm("pin"+id)) return true; const p=(HO.data["PEOPLE"].people||[]).find(x=>x.id===id);
-    hoDo(()=>hoApi("/v1/people/"+id+"/pin",{method:"POST"}),j=>{ HO.pin={who:p.name+" ("+p.email+")",pin:j.pin}; return "Made a new PIN. Their old PIN no longer works."; },["PEOPLE"]); return true; }
+    hoDo(()=>hoApi("/v1/people/"+id+"/pin",{method:"POST"}),j=>{ HO.pin={who:p.name+" ("+p.email+")",pin:j.pin,link:p.slug?schLink(p.slug):""}; return "Made a new PIN. Their old PIN no longer works."; },["PEOPLE"]); return true; }
   if((b=t.closest("[data-hosignout]"))){ hoDo(()=>hoApi("/v1/people/"+b.dataset.hosignout+"/signout",{method:"POST"}),j=>"Signed out of "+j.ended+" sign-ins.",["PEOPLE","/v1/sessions"]); return true; }
   if((b=t.closest("[data-hoactive]"))){ const id=b.dataset.hoactive, p=(HO.data["PEOPLE"].people||[]).find(x=>x.id===id); if(p.active&&!hoArm("off"+id)) return true;
     hoDo(()=>hoApi("/v1/people/"+id,{method:"PATCH",body:{active:!p.active}}),p.active?p.name+" can no longer sign in.":p.name+" can sign in again.",["PEOPLE","/v1/overview"]); return true; }
@@ -10913,7 +11195,7 @@ document.addEventListener("click",e=>{
   const ts=t.closest("[data-theme-set]"); if(ts){setTheme(ts.dataset.themeSet,ts);return;}
   if(t.closest("#dscrim")||t.closest("#closeside")){drawer(false);return;}
   const nv=t.closest("[data-nav]"); if(nv){nav(nv.dataset.nav);return;}
-  if(acClick(t)||asgClick(t)||authClick(t)||attClick(t)||mapClick(t)||intClick(t)||gapClick(t)||opsClick(t)||startClick(t)||houseClick(t)||profClick(t)||brandClick(t)||fmtClick(t)||pdxClick(t)||pdClick(t)) return;
+  if(acClick(t)||asgClick(t)||authClick(t)||attClick(t)||mapClick(t)||intClick(t)||gapClick(t)||opsClick(t)||startClick(t)||houseClick(t)||profClick(t)||brandClick(t)||cinClick(t)||fmtClick(t)||pdxClick(t)||pdClick(t)) return;
   if(portalClick(t)) return;
   if(gbOrgClick(t)) return;
   if(pubClick(t)) return;
