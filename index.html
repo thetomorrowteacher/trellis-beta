@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="strict-origin-when-cross-origin"><style>:root{box-sizing:border-box}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style></head><body><meta name="trellis-build" content="20261214.1641">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="strict-origin-when-cross-origin"><style>:root{box-sizing:border-box}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style></head><body><meta name="trellis-build" content="20261214.2322">
 <title>Trellis</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@500;600;700;800&family=Barlow:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
@@ -2298,6 +2298,29 @@ body.su-mnt-host .top{box-shadow:inset 0 -3px 0 var(--b2)}
 .pfl-real{margin-bottom:0}
 .pfl-schx{margin-top:8px;background:none;border:0;color:inherit;opacity:.75;font:600 13px var(--fb);text-decoration:underline;cursor:pointer}
 .pfl-schmiss{margin:12px 0 0;padding:8px 14px;border-radius:12px;background:rgba(255,255,255,.1);font-size:14px;text-align:center}
+/* standards map (stdmap.js) */
+.smap{display:grid;gap:8px}
+.smrow{display:grid;grid-template-columns:minmax(150px,220px) 1fr;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--glass-line)}
+.smt b{display:block;font-size:14px}.smt .hint2{font-size:12px}
+.smr{display:flex;flex-wrap:wrap;gap:6px}
+.smc{display:grid;gap:2px;min-width:64px;padding:6px 8px;border-radius:10px;border:1px solid var(--glass-edge);background:var(--glass-2);font:inherit;color:inherit;text-align:left}
+button.smc{cursor:pointer}
+.smc .smg{font-family:var(--fd);font-weight:700;font-size:12.5px}.smc .smn{font-size:11px;color:var(--ink-soft)}
+.smc.on{background:var(--b3s);border-color:var(--b3)}.smc.over{background:var(--b2s);border-color:var(--b2)}.smc.gap{background:var(--b1s);border-color:var(--b1)}.smc.none{opacity:.55}
+@media (max-width:620px){.smrow{grid-template-columns:1fr}}
+.smcal{display:grid;gap:8px}
+.smcr{display:grid;grid-template-columns:minmax(140px,200px) 1fr;gap:10px;align-items:center}
+.smbar{position:relative;height:34px;border-radius:10px;background:var(--glass-2)}
+.smu{position:absolute;top:3px;bottom:3px;border-radius:8px;padding:0 8px;font-size:12px;line-height:28px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink);border:1px solid var(--glass-edge)}
+.smu.c0{background:var(--b3s)}.smu.c1{background:var(--b4s)}.smu.c2{background:var(--b2s)}.smu.c3{background:var(--cyan-soft)}
+.smwk .smbar{height:18px;background:none}.smwk .smbar span{position:absolute;font-size:11px;color:var(--ink-faint);transform:translateX(-2px)}
+.hevpair{display:inline-flex;gap:6px;align-items:center}
+.helmev{display:contents}
+
+/* standards heatmap (live.js) */
+.mx.heat th small{display:block;font-weight:400;color:var(--ink-faint);font-size:11px;text-transform:none;letter-spacing:0}
+.mx.heat td{text-align:center}
+.mx.heat td.sticky{text-align:left;max-width:320px}
 
 </style>
 
@@ -4716,7 +4739,7 @@ const today=()=>new Date().toISOString().slice(0,10);
 
 /* ---- storage ---- */
 const GQ={};
-function gbPath(kind,cid,aid){ return kind==="idx"?GB.base+"/gbindex":kind==="set"?GB.base+"/gbset":kind==="org"?GB.base+"/gborg":kind==="prof"?GB.base+"/prof-"+aid:kind==="cls"?GB.base+"/cls-"+cid:GB.base+"/cls-"+cid+"/"+kind+"/"+aid; }
+function gbPath(kind,cid,aid){ if(GB.school&&(kind==="cls"||kind==="prof")) return kind==="cls"?"school/classes/"+cid:"school/students/"+aid; return kind==="idx"?GB.base+"/gbindex":kind==="set"?GB.base+"/gbset":kind==="org"?GB.base+"/gborg":kind==="prof"?GB.base+"/prof-"+aid:kind==="cls"?GB.base+"/cls-"+cid:GB.base+"/cls-"+cid+"/"+kind+"/"+aid; }
 function gbRef(kind,cid,aid){ return kind==="work"?GB.db.doc(gbPath("cls",cid)).collection(kind).doc(aid):GB.db.doc(gbPath(kind,cid,aid)); }
 function gbStatus(){ const el=document.getElementById("gbsave"); if(el) el.outerHTML=gbSaveChip(); }
 function gbQueue(kind,cid,aid){
@@ -4732,14 +4755,14 @@ async function gbFlush(key,kind,cid,aid){
   q.busy=true; q.dirty=false; gbInflight++;
   try{
     let data;
-    if(kind==="idx") data={classes:GB.order.slice(),v:1};
+    if(kind==="idx") data=GB.school?{classes:GB.order.slice(),v:1,school:1}:{classes:GB.order.slice(),v:1};
     else if(kind==="cls"){ if(!GB.cls[cid]){q.busy=false;gbInflight--;gbSaving();return;} data=JSON.parse(JSON.stringify(GB.cls[cid])); }
     else if(kind==="set") data=JSON.parse(JSON.stringify(GB.set));
     else if(kind==="org") data=JSON.parse(JSON.stringify(ORG()));
     else if(kind==="prof"){ const p=GB.prof[aid]; if(!p){q.busy=false;gbInflight--;gbSaving();return;} data=JSON.parse(JSON.stringify(p)); }
     else data={r:JSON.parse(JSON.stringify((GB.work[cid]||{})[aid]||{}))};
     if(JSON.stringify(data).length>250000) throw {code:"too_big"};
-    await gbRef(kind,cid,aid).set(data);
+    if(GB.school&&(kind==="cls"||kind==="prof"||kind==="work")) await sdbPut(kind,cid,aid,data); else await gbRef(kind,cid,aid).set(data);
   }catch(e){ gbWriteErr(e); }
   gbInflight--; q.busy=false;
   if(q.dirty) gbFlush(key,kind,cid,aid); else gbSaving();
@@ -4760,7 +4783,7 @@ const saveIdx=()=>gbQueue("idx");
 function skey(s){ const k=s.sid?"id_"+s.sid:s.email?"em_"+s.email.toLowerCase():"st_"+s.id; return k.replace(/[^A-Za-z0-9_\-.~:@+]/g,"_").slice(0,180); }
 const saveProf=(cid,sid)=>{ const c=GB.cls[cid], s=c&&c.students.find(x=>x.id===sid); if(s) gbQueue("prof",null,skey(s)); };
 const saveOrg=()=>gbQueue("org");
-function dropProfIfOrphan(k){ if(!GB.prof[k]) return; if(GB.order.some(id=>GB.cls[id]&&GB.cls[id].students.some(s=>skey(s)===k))) return; delete GB.prof[k]; gbDelDoc("prof",null,k); }
+function dropProfIfOrphan(k){ if(!GB.prof[k]) return; if(GB.school){ if(!gbAll().some(id=>GB.cls[id]&&GB.cls[id].students.some(s=>skey(s)===k))) delete GB.prof[k]; return; } if(GB.order.some(id=>GB.cls[id]&&GB.cls[id].students.some(s=>skey(s)===k))) return; delete GB.prof[k]; gbDelDoc("prof",null,k); }
 const saveSet=()=>gbQueue("set");
 
 async function gbInit(){
@@ -4768,6 +4791,7 @@ async function gbInit(){
   let uid=null; try{ uid=user?await user.id():null; }catch(e){}
   if(!db||!uid){ GB.mode="memory"; GB.msg=""; gbAfterLoad(); return; }
   GB.db=db; GB.uid=uid; GB.base="data/users/"+uid;
+  if(typeof db.doc("x/y").setIf==="function"){ try{ await sdbLoad(db,uid); GB.mode="db"; (GB.later||[]).forEach(a=>gbQueue(a[0],a[1],a[2])); GB.later=[]; }catch(e){ GB.mode="memory"; GB.msg="Trellis couldn't reach your school's records just now. Anything you do here lasts only for this visit. Reload to try again."; } gbAfterLoad(); return; }
   try{
     const all=await db.collection(GB.base).get();
     all.docs.forEach(d=>{ const b=d.data(); if(!b) return; if(d.id.indexOf("prof-")===0) GB.prof[d.id.slice(5)]=normProf(JSON.parse(JSON.stringify(b))); else if(d.id==="gborg") GB.org=normOrg(JSON.parse(JSON.stringify(b))); });
@@ -4790,7 +4814,7 @@ function gbAfterLoad(){ applyOrgUI(); if(GBU.cid&&!GB.cls[GBU.cid]) GBU.cid=null
 function gbSaveChip(){
   const m=GB.mode;
   if(m==="loading") return '<span class="statepill mid" id="gbsave">Loading your classes</span>';
-  if(m==="db") return GB.saving?'<span class="statepill mid" id="gbsave">Saving</span>':'<span class="statepill ok" id="gbsave">Saved privately to your account</span>';
+  if(m==="db") return GB.saving?'<span class="statepill mid" id="gbsave">Saving</span>':'<span class="statepill ok" id="gbsave">'+(GB.school?"Saved to your school’s records":"Saved privately to your account")+'</span>';
   if(m==="readonly") return '<span class="statepill no" id="gbsave">View only: not saving</span>';
   return '<span class="statepill no" id="gbsave">Not saved: this visit only</span>';
 }
@@ -4805,10 +4829,12 @@ function normCls(c){
 }
 function newCls(o){
   const c=normCls(Object.assign({id:gid("k"),name:"New class",grade:"",dept:"",course:"",method:"decay",created:Date.now(),updated:Date.now(),students:[],asg:[]},o||{}));
+  if(GB.school){ c.owner=GB.uid; c.teachers=[]; }
   GB.cls[c.id]=c; GB.work[c.id]={}; GB.order.unshift(c.id); saveCls(c.id); saveIdx(); return c;
 }
 function delCls(cid){
   const c=GB.cls[cid]; if(!c) return;
+  if(GB.school&&c.owner&&c.owner!==GB.uid){ delete GB.cls[cid]; delete GB.work[cid]; GB.order=GB.order.filter(x=>x!==cid); saveIdx(); return; } // a co-taught class leaves this teacher's list; its owner keeps it
   c.asg.forEach(a=>gbDelDoc("work",cid,a.id)); const keys=c.students.map(skey); gbDelDoc("cls",cid);
   delete GB.cls[cid]; delete GB.work[cid]; keys.forEach(k=>dropProfIfOrphan(k)); GB.order=GB.order.filter(x=>x!==cid); saveIdx();
 }
@@ -5923,7 +5949,7 @@ const SENS=["sup","med","fam","log"];
 /* ---- directory ---- */
 function allStudents(){
   const m={};
-  GB.order.forEach(cid=>{ const c=GB.cls[cid]; if(!c) return; c.students.forEach(s=>{ const k=skey(s); (m[k]||(m[k]={k,s,c,cls:[]})).cls.push(c); }); });
+  gbIds().forEach(cid=>{ const c=GB.cls[cid]; if(!c) return; c.students.forEach(s=>{ const k=skey(s); (m[k]||(m[k]={k,s,c,cls:[]})).cls.push(c); }); });
   return Object.values(m).sort((a,b)=>((a.s.last||"")+(a.s.first||"")).localeCompare((b.s.last||"")+(b.s.first||"")));
 }
 const DFILT=[["all","Everyone"],["ls","Learning support"],["eld","ELD"],["gt","Gifted and talented"],["med","Medical alert"],["plan","Has a plan"],["concern","Needs a check-in"]];
@@ -6355,7 +6381,7 @@ RENDER["p-contact"]=function(){
 };
 
 /* ---------- ADMIN PORTAL ---------- */
-RENDER["a-home"]=function(){ const el=$("#v-a-home"), cls=GB.order.map(id=>GB.cls[id]).filter(Boolean); if(GB.mode==="loading"){ el.innerHTML='<p class="note">Loading…</p>'; return; } el.innerHTML=cls.length?dashAdmin(cls):'<div class="card"><div class="ulabel">No classes yet</div><p class="note" style="margin:6px 0 0">The overview fills from every class in the school.</p></div>'; countUp(el); };
+RENDER["a-home"]=function(){ const el=$("#v-a-home"), cls=gbIds().map(id=>GB.cls[id]).filter(Boolean); if(GB.mode==="loading"){ el.innerHTML='<p class="note">Loading…</p>'; return; } el.innerHTML=cls.length?dashAdmin(cls):'<div class="card"><div class="ulabel">No classes yet</div><p class="note" style="margin:6px 0 0">The overview fills from every class in the school.</p></div>'; countUp(el); };
 RENDER["a-curr"]=function(){
   const el=$("#v-a-curr"), cs=Object.values(S.courses||{}), G=["K","1","2","3","4","5","6","7","8","9","10","11","12"];
   const has=(did,g)=>cs.filter(c=>c.dept===did&&(c.grade===g||(g==="K"&&c.grade==="K")));
@@ -6368,7 +6394,7 @@ RENDER["a-curr"]=function(){
    '<div class="nextcta"><button class="btn quiet" type="button" data-nav="school">School check</button><button class="btn quiet" type="button" data-nav="curriculum">Public catalog</button></div>';
 };
 RENDER["a-people"]=function(){
-  const el=$("#v-a-people"), cls=GB.order.map(id=>GB.cls[id]).filter(Boolean), all=allStudents();
+  const el=$("#v-a-people"), cls=gbIds().map(id=>GB.cls[id]).filter(Boolean), all=allStudents();
   let rv=0,gr=0; cls.forEach(c=>{ const o=counts(c); rv+=o.review; gr+=o.grade; });
   el.innerHTML='<div class="sect" style="margin-top:0">Teachers</div><div class="tscroll"><table class="mx"><thead><tr><th>Teacher</th><th>Classes</th><th>Students</th><th>To review or grade</th><th>Courses</th></tr></thead><tbody><tr><td><b>You</b></td><td>'+cls.length+'</td><td>'+all.length+'</td><td>'+(rv+gr)+'</td><td>'+Object.keys(S.courses||{}).length+'</td></tr></tbody></table></div>'+
    '<p class="note">Every teacher appears here once Trellis runs on the school database. Today this account holds one teacher’s classes.</p>'+
@@ -6387,7 +6413,7 @@ RENDER["a-attr"]=function(){
   const el=$("#v-a-attr"), all=allStudents(), A=SET().attrs, profs=all.map(x=>({x,p:GB.prof[x.k]||PEMPTY})), since=Date.now()-30*864e5;
   const recent=profs.map(o=>({o,v:o.p.pts.filter(e=>e.at>=since).reduce((a,e)=>a+e.pts,0)})).sort((a,b)=>b.v-a.v);
   const neg={}; profs.forEach(o=>o.p.pts.forEach(e=>{ if(e.at>=since&&e.pts<0) neg[e.attr]=(neg[e.attr]||0)+1; }));
-  const chal=SET().chal.map(ch=>({ch,on:GB.order.map(id=>GB.cls[id]).filter(c=>c&&(c.adv||[]).indexOf(ch.id)>=0),done:profs.filter(o=>o.p.pts.some(e=>e.src===ch.id)).length})).filter(z=>z.on.length);
+  const chal=SET().chal.map(ch=>({ch,on:gbIds().map(id=>GB.cls[id]).filter(c=>c&&(c.adv||[]).indexOf(ch.id)>=0),done:profs.filter(o=>o.p.pts.some(e=>e.src===ch.id)).length})).filter(z=>z.on.length);
   el.innerHTML='<p class="lede">How the school is growing its attributes, and whether advisory is reaching every student.</p>'+
    '<div class="sect">Average points</div><div class="abars">'+A.map(a=>{ const v=Math.round(profs.reduce((t,o)=>t+(attrPts(o.p)[a.id]||0),0)/Math.max(1,profs.length)); return '<div style="--ac:'+attrCol(a.id)+'"><span>'+esc(a.name)+'</span><i style="width:'+Math.min(100,Math.round(v/Math.max(1,SET().levels[SET().levels.length-1][1])*100))+'%"></i><b>'+v+'</b><small>'+esc(lvl(v).name)+'</small></div>'; }).join("")+'</div>'+
    '<div class="ovgrid" style="margin-top:14px">'+card("Most growth in 30 days",recent.slice(0,6).map(r=>'<div class="sline"><button type="button" class="thbtn nm" data-gbdir="'+r.o.x.cls[0].id+':'+r.o.x.s.id+'" data-gbpt="attr">'+avatar(r.o.x.cls[0],r.o.x.s,24)+esc(stuName(r.o.x.s))+'</button><b class="'+(r.v<0?"neg":"pos")+'">'+(r.v>0?"+":"")+r.v+'</b></div>').join(""))+
@@ -6396,7 +6422,7 @@ RENDER["a-attr"]=function(){
    '<div class="nextcta"><button class="btn quiet" type="button" data-nav="attrset">Attribute settings</button></div>';
 };
 RENDER["a-reports"]=function(){
-  const el=$("#v-a-reports"), cls=GB.order.map(id=>GB.cls[id]).filter(Boolean);
+  const el=$("#v-a-reports"), cls=gbIds().map(id=>GB.cls[id]).filter(Boolean);
   el.innerHTML='<p class="lede">Report cards for '+esc(ORG().term||"this reporting period")+'. Download a whole class at once to print, or to send home. What a report card includes is set in <button class="mini" type="button" data-nav="org" style="padding:0;color:var(--cyan);font-size:inherit">Organization settings</button>.</p>'+
    (cls.length?'<div class="clist">'+cls.map(c=>'<div class="crow static"><b>'+esc(c.name)+'</b><span>'+c.students.length+' students</span><div class="nextcta" style="grid-column:1/-1;margin-top:6px"><button class="btn" type="button" data-gbrepall="'+c.id+'">Report cards for the class</button><button class="btn quiet" type="button" data-gbgbcsv="'+c.id+'">Gradebook (CSV)</button></div></div>').join("")+'</div>':'<p class="note">No classes yet.</p>')+
    '<p class="uhelp" id="gbdlst" role="status"></p><textarea class="uta ucopy" id="gbdltext" readonly hidden></textarea>';
@@ -8598,22 +8624,23 @@ const acLab=c=>(ACODE.find(x=>x[0]===c)||ACODE[0])[1], acCol=c=>(ACODE.find(x=>x
 const ATT={c:{},loaded:false,busy:false,q:{},msg:""};
 const attOf=cid=>ATT.c[cid]||(ATT.c[cid]={d:{}});
 const isoD=d=>d.toISOString().slice(0,10);
-/* ---- database: one private document per class, data/users/<uid>/att-<classId> ---- */
+/* ---- database: one document per class: school/attendance/<classId> when signed in to Trellis, else data/users/<uid>/att-<classId> ---- */
+const attPath=cid=>GB.school?"school/attendance/"+cid:GB.base+"/att-"+cid;
 async function attLoad(){
   if(ATT.loaded||ATT.busy||GB.mode==="loading") return; ATT.busy=true;
-  if(GB.mode==="db"||GB.mode==="readonly"){ for(const cid of GB.order){ try{ const d=await GB.db.doc(GB.base+"/att-"+cid).get(); if(d.exists){ const b=JSON.parse(JSON.stringify(d.data())); ATT.c[cid]={d:b&&b.d&&typeof b.d==="object"?b.d:{}}; } }catch(e){ ATT.msg="Some attendance records couldn’t load. Reload to try again."; } } }
+  if(GB.mode==="db"||GB.mode==="readonly"){ for(const cid of gbAll()){ try{ const d=await GB.db.doc(attPath(cid)).get(); if(d.exists){ const b=JSON.parse(JSON.stringify(d.data())); ATT.c[cid]={d:b&&b.d&&typeof b.d==="object"?b.d:{}}; } }catch(e){ ATT.msg="Some attendance records couldn’t load. Reload to try again."; } } }
   ATT.loaded=true; ATT.busy=false; if(/^(attendance|a-attend|s-home|p-child|student)$/.test(S.view)&&RENDER[S.view]) RENDER[S.view]();
 }
 function attSave(cid){
   if(GB.mode!=="db"){ attStat(); return; }
   const q=ATT.q[cid]||(ATT.q[cid]={t:0,busy:false,dirty:false}); q.dirty=true; clearTimeout(q.t); attStat(true);
   q.t=setTimeout(async function go(){ if(q.busy) return; q.busy=true; q.dirty=false;
-    try{ const data={d:JSON.parse(JSON.stringify(attOf(cid).d)),v:1}; if(JSON.stringify(data).length>250000) throw {code:"too_big"}; await GB.db.doc(GB.base+"/att-"+cid).set(data); ATT.msg=""; }
+    try{ const data={d:JSON.parse(JSON.stringify(attOf(cid).d)),v:1}; if(JSON.stringify(data).length>250000) throw {code:"too_big"}; await GB.db.doc(attPath(cid)).set(data); ATT.msg=""; }
     catch(e){ ATT.msg=e&&e.code==="too_big"?"This class’s attendance record is full. Export a CSV, then start a new class for next year.":e&&e.code==="invalid_argument"?"Your access lets you view but not save attendance.":"An attendance change didn’t save. It will retry with your next change."; }
     q.busy=false; if(q.dirty) go(); else attStat(); },450);
 }
 function attStat(busy){ const el=$("#attsave"); if(!el) return; const any=busy||Object.values(ATT.q).some(q=>q.dirty||q.busy);
-  el.className="statepill "+(ATT.msg||GB.mode!=="db"?"no":any?"mid":"ok"); el.textContent=ATT.msg?ATT.msg:GB.mode!=="db"?"Not saved: this visit only":any?"Saving":"Saved privately to your account"; }
+  el.className="statepill "+(ATT.msg||GB.mode!=="db"?"no":any?"mid":"ok"); el.textContent=ATT.msg?ATT.msg:GB.mode!=="db"?"Not saved: this visit only":any?"Saving":GB.school?"Saved to your school’s records":"Saved privately to your account"; }
 /* ---- maths ---- */
 function attStu(x){ // one student across all their classes
   let days=0,pres=0,abs=0,exc=0,tar=0; const log=[];
@@ -8663,7 +8690,7 @@ RENDER.attendance=function(){
 /* ---- administrator view: the school's attendance database ---- */
 RENDER["a-attend"]=function(){
   const el=$("#v-a-attend"); if(needData(el)) return; if(!ATT.loaded){ el.innerHTML='<p class="note">Loading attendance…</p>'; attLoad(); return; }
-  const cls=GB.order.map(id=>GB.cls[id]).filter(Boolean), all=allStudents(), dates=attDates(cls);
+  const cls=gbIds().map(id=>GB.cls[id]).filter(Boolean), all=allStudents(), dates=attDates(cls);
   if(!dates.length){ el.innerHTML='<p class="lede">The school’s attendance database fills as teachers take attendance in their classes.</p><div class="card"><p class="note" style="margin:0">No attendance has been recorded yet.</p></div>'; return; }
   const xs=all.map(x=>({x,r:attStu(x),g:(GB.prof[x.k]||{}).grade||x.cls[0].grade||""})).filter(z=>z.r.days);
   const daily=dates.map(d=>{ let n=0,p=0; cls.forEach(c=>{ const r=attClsDay(c,d); if(r){ n+=r.n; p+=r.p; } }); return {d,rate:n?p/n:null}; }).filter(z=>z.rate!=null);
@@ -8696,7 +8723,7 @@ function attClick(t){ let e;
   if(t.closest("[data-attall]")){ const A=attOf(GBU.acid); A.d[GBU.adate]={m:{},n:{},at:Date.now()}; attSave(GBU.acid); RENDER.attendance(); return true; }
   if((e=t.closest("[data-attgo]"))){ GBU.adate=e.dataset.attgo; GBU.atab="take"; RENDER.attendance(); return true; }
   if(t.closest("[data-attsample]")){ const c=GB.cls[GBU.acid]; if(c){ attSample(c); attSave(c.id); RENDER.attendance(); } return true; }
-  if((e=t.closest("[data-attcsv]"))){ const cls=e.dataset.attcsv==="cls"?[GB.cls[GBU.acid]]:GB.order.map(id=>GB.cls[id]).filter(Boolean); saveFile("attendance-"+(e.dataset.attcsv==="cls"?GB.cls[GBU.acid].name.replace(/[^\w]+/g,"-").toLowerCase():"all")+"-"+isoD(new Date())+".csv",attCSV(cls)); return true; }
+  if((e=t.closest("[data-attcsv]"))){ const cls=e.dataset.attcsv==="cls"?[GB.cls[GBU.acid]]:gbIds().map(id=>GB.cls[id]).filter(Boolean); saveFile("attendance-"+(e.dataset.attcsv==="cls"?GB.cls[GBU.acid].name.replace(/[^\w]+/g,"-").toLowerCase():"all")+"-"+isoD(new Date())+".csv",attCSV(cls)); return true; }
   return false; }
 document.addEventListener("change",e=>{ const t=e.target; if(!t.matches) return;
   if(t.matches("[data-attcls]")){ GBU.acid=t.value; RENDER.attendance(); }
@@ -8847,7 +8874,7 @@ function regBanner(cls,admin){
    rows.map(r=>'<div class="regrow"><b>'+esc(r.c.name)+'</b><span class="pillset">'+r.m.slice(0,8).map(d=>'<span class="regday"><button class="pchip" type="button" data-regtake="'+r.c.id+':'+d+'">'+esc(dl(d))+'</button><button class="mini" type="button" data-regoff="'+d+'" title="No school this day, for every class">No school</button></span>').join("")+(r.m.length>8?'<span class="hint2">and '+(r.m.length-8)+' more</span>':'')+'</span></div>').join("")+'</div>';
 }
 const _rAtt=RENDER.attendance; RENDER.attendance=function(){ _rAtt(); if(!ATT.loaded||GBU.atab!=="take") return; const el=$("#v-attendance"), c=GB.cls[GBU.acid]; if(!el||!c) return; const bar=el.querySelector(".attday"); if(bar) bar.insertAdjacentHTML("beforebegin",regBanner([c],false)); };
-const _rAAtt=RENDER["a-attend"]; if(_rAAtt) RENDER["a-attend"]=function(){ _rAAtt(); if(!ATT.loaded) return; const el=$("#v-a-attend"); if(!el) return; const cls=GB.order.map(id=>GB.cls[id]).filter(Boolean); const lede=el.querySelector(".lede"); const h=regBanner(cls,true); if(lede) lede.insertAdjacentHTML("afterend",h); else el.insertAdjacentHTML("afterbegin",h); };
+const _rAAtt=RENDER["a-attend"]; if(_rAAtt) RENDER["a-attend"]=function(){ _rAAtt(); if(!ATT.loaded) return; const el=$("#v-a-attend"); if(!el) return; const cls=gbIds().map(id=>GB.cls[id]).filter(Boolean); const lede=el.querySelector(".lede"); const h=regBanner(cls,true); if(lede) lede.insertAdjacentHTML("afterend",h); else el.insertAdjacentHTML("afterbegin",h); };
 
 /* ---------- 4. Calm release and Excused ---------- */
 ST.ex=["Excused","mid"]; HLAB.ex="Excused"; HLAB.unex="Excuse removed"; HLAB.rel="Released";
@@ -9564,7 +9591,7 @@ function tbStats(){ const p=portal(), out=[]; const pc=(v,max)=>Math.max(4,Math.
       out.push(["Level",L.name,L.pct],[PDH(),fmtH(hoursEarned()),pc(hoursEarned(),20)],["Courses",done+"/"+pdCourses().length,pc(done,pdCourses().length)]); }
     else if(p==="family"){ const R=pdRec(), done=pdCourses().filter(c=>R.prog[c.id]&&R.prog[c.id].completed).length;
       out.push(["Learning hours",fmtH(hoursEarned()),pc(hoursEarned(),5)],["Courses",done+"/"+pdCourses().length,pc(done,pdCourses().length)]); }
-    else if(p==="admin"){ const cls=GB.order.map(id=>GB.cls[id]).filter(Boolean), n=allStudents().length; out.push(["Classes",String(cls.length),pc(cls.length,12)],["Students",String(n),pc(n,300)]);
+    else if(p==="admin"){ const cls=gbIds().map(id=>GB.cls[id]).filter(Boolean), n=allStudents().length; out.push(["Classes",String(cls.length),pc(cls.length,12)],["Students",String(n),pc(n,300)]);
       if(ATT.loaded){ const ds=attDates(cls); if(ds.length){ let t=0,k=0; ds.forEach(d=>{ cls.forEach(c=>{ const r=attClsDay(c,d); if(r){ t+=r.rate; k++; } }); }); const a=t/k; out.push(["Attendance",Math.round(a*1000)/10+"%",Math.round(a*100)]); } } }
     else if(p==="student"){ const x=asStudent(); if(x){ const pr=GB.prof[x.k]||{}, v=totPts(pr), r=rankOf(v); out.push(["Points",String(v),pc(v,550)],["Rank",r.name,Math.round(r.pct*100)]); if(pr.house){ const h=(SET().houses||[]).find(z=>z.id===pr.house); if(h) out.push(["House",h.name,100]); } } }
     else if(p==="parent"){ const f=asFamily(); if(f) out.push(["Children",String(f.kids.length),100]); }
@@ -9764,7 +9791,7 @@ function welcomeArt(k){ const g={cd:["#1f7a8c","#0c2f3a"],pd:["#b5652a","#3a1a0c
 function welcomeCard(o){ return '<button type="button" class="startcard" '+o.attrs+'>'+welcomeArt(o.art)+'<span class="startbody"><span class="startk">'+esc(o.k)+'</span><b>'+esc(o.title)+'</b><span class="startdesc">'+esc(o.desc)+'</span><ul class="startpts">'+o.pts.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul><span class="startmeta">'+esc(o.meta)+'</span><span class="startcta">'+esc(o.cta)+' →</span></span></button>'; }
 function welcomeOthers(me){ const L=[["admin","Administrator",'data-portal="admin" data-go="start-admin"'],["educator","Educator",'data-portal="teacher" data-go="start"'],["parent","Parent",'data-portal="parent" data-go="start-parent"'],["student","Student",'data-portal="student"']].filter(x=>x[0]!==me&&authRoles().indexOf(x[0])>=0);
   return L.length?'<div class="startmore"><span>Your other roles:</span>'+L.map(x=>'<button type="button" class="pchip" '+x[2]+'>'+x[1]+'</button>').join("")+'<button type="button" class="mini" data-nav="hub" style="color:var(--cyan)">All portals</button></div>':''; }
-RENDER["start-admin"]=function(){ const el=$("#v-start-admin"), cls=GB.order.filter(id=>GB.cls[id]).length, n=allStudents().length, nc=Object.keys(S.courses||{}).length, T=(PD.team||[]).length, A=(PDC().asg||[]).length;
+RENDER["start-admin"]=function(){ const el=$("#v-start-admin"), cls=gbIds().filter(id=>GB.cls[id]).length, n=allStudents().length, nc=Object.keys(S.courses||{}).length, T=(PD.team||[]).length, A=(PDC().asg||[]).length;
   el.innerHTML='<div class="starthead"><div class="eyebrow">Administrator · '+esc(schoolName())+'</div><h2>Where would you like to lead today?</h2><p>See the whole school’s curriculum, and lead professional learning, while growing your own.</p></div><div class="startgrid">'+
    welcomeCard({art:"cd",attrs:'data-portal="admin" data-go="a-home"',k:"School view",title:"Curriculum development",desc:"The overarching view of teaching and learning across the school.",pts:["Every course, unit and standard, and where the gaps are","Attendance, MAP Growth and student support","Teachers, students, houses, reports and settings"],meta:nc+" courses · "+cls+" classes · "+n+" students",cta:"Open the school view"})+
    welcomeCard({art:"pd",attrs:'data-pdlead="1"',k:"Leader view",title:"Professional development",desc:"Your own professional learning, plus the tools to lead it for everyone.",pts:["The full course catalog, badges and PD hours for you","“Leading the work”: courses through a leader’s lens","Assign courses, required training and the team report"],meta:pdCourses().length+" courses"+(T?" · "+T+" staff learning":"")+(A?" · "+A+" assignments":""),cta:"Open professional development"})+
@@ -9849,7 +9876,7 @@ function acLoadFor(day,n,extra){ const L={major:0,assess:0,hw:0,pmajor:0,passess
   const bl=(r.blackout||[]).find(b=>b.d===day);
   const st=why.length||(bl&&L.assess+L.passess>0)?"over":maybe.length||L.major===r.major||L.hw>=cap*.85?"near":L.items.length?"ok":"free";
   return Object.assign(L,{cap,why,maybe,st,bl}); }
-function acGrades(){ const s=new Set(); GB.order.forEach(id=>{ const c=GB.cls[id]; const n=c&&gnum(c.grade); if(n!=null) s.add(n); }); acAll().forEach(e=>(e.g||[]).forEach(g=>{ const n=gnum(g); if(n!=null) s.add(n); }));
+function acGrades(){ const s=new Set(); gbIds().forEach(id=>{ const c=GB.cls[id]; const n=c&&gnum(c.grade); if(n!=null) s.add(n); }); acAll().forEach(e=>(e.g||[]).forEach(g=>{ const n=gnum(g); if(n!=null) s.add(n); }));
   if(!s.size) [6,7,8,9,10,11,12].forEach(n=>s.add(n)); return [...s].sort((a,b)=>a-b); }
 function acAlerts(scope){ const out=[], today=isoD(new Date()), end=isoD(new Date(Date.now()+42*864e5)), days=[...new Set(acAll().map(e=>e.d))].filter(d=>d>=today&&d<=end).sort();
   days.forEach(d=>acGrades().forEach(n=>{ const L=acLoadFor(d,n); if(L.st!=="over") return; if(scope==="mine"&&!L.items.some(e=>e.uid===AC.uid)) return; out.push({d,n,L}); })); return out; }
@@ -10599,12 +10626,15 @@ if(SOLO){
 function kvFail(e){ const x=new Error((e&&e.message)||"failed"); x.code=e&&e.status===403?"invalid_argument":"unavailable"; x.status=e&&e.status; throw x; }
 const kvQ=p=>encodeURIComponent(p);
 function kvDoc(path){ const id=path.split("/").pop(); return { id, path,
-  get:async()=>{ const j=await api("/v1/kv?p="+kvQ(path)).catch(kvFail); return {id,exists:!!j.exists,data:()=>j.exists?j.data:undefined}; },
+  get:async()=>{ const j=await api("/v1/kv?p="+kvQ(path)).catch(kvFail); return {id,exists:!!j.exists,at:j.updatedAt||null,data:()=>j.exists?j.data:undefined}; },
   set:async d=>{ await api("/v1/kv",{method:"PUT",body:{p:path,data:JSON.parse(JSON.stringify(d))}}).catch(kvFail); },
+  /* write only if the record is still the version last seen (at: null = only if new); else {conflict, exists, data, at} */
+  setIf:async(d,at)=>{ try{ const j=await api("/v1/kv",{method:"PUT",body:{p:path,data:JSON.parse(JSON.stringify(d)),ifAt:at||null}}); return {ok:true,at:j.updatedAt}; }
+    catch(e){ if(e&&e.status===409&&e.body) return {conflict:true,exists:!!e.body.exists,data:e.body.data,at:e.body.updatedAt||null}; kvFail(e); } },
   delete:async()=>{ await api("/v1/kv?p="+kvQ(path),{method:"DELETE"}).catch(kvFail); },
   collection:n=>kvCol(path+"/"+n) }; }
 function kvCol(path){ return { id:path.split("/").pop(), path, doc:id=>kvDoc(path+"/"+id),
-  get:async()=>{ const j=await api("/v1/kv?c="+kvQ(path)).catch(kvFail); const docs=(j.docs||[]).map(d=>({id:d.id,exists:true,data:()=>d.data})); return {docs,size:docs.length,empty:!docs.length,forEach:f=>docs.forEach(f)}; } }; }
+  get:async()=>{ const j=await api("/v1/kv?c="+kvQ(path)).catch(kvFail); const docs=(j.docs||[]).map(d=>({id:d.id,exists:true,at:d.at||null,data:()=>d.data})); return {docs,size:docs.length,empty:!docs.length,forEach:f=>docs.forEach(f)}; } }; }
 const KVDB={doc:kvDoc,collection:kvCol};
 async function kvMeId(){ if(AUTH.st&&AUTH.st.id) return AUTH.st.id; try{ const j=await api("/v1/me"); if(j.me&&j.me.id&&AUTH.st){ AUTH.st.id=j.me.id; authSet(AUTH.st); } return (j.me&&j.me.id)||null; }catch(e){ return null; } }
 const kvAdmin=()=>!!(AUTH.st&&(AUTH.st.roles||[]).indexOf("admin")>=0);
@@ -10799,7 +10829,7 @@ document.addEventListener("keydown",e=>{ if(!CIN.on||e.metaKey||e.ctrlKey||e.alt
    Supabase `bridge` schema (bridge.releases, bridge.refresh_runs). Trellis reads them through trellis-host /v1/public/status.
    See suite/PROTOTYPE-SUITE.md. */
 const TRELLIS_VERSION="0.9.0";
-const TRELLIS_BUILD="20261214.1641";   /* stamped by build.py: YYYYMMDD.HHMM (UTC) */
+const TRELLIS_BUILD="20261214.2322";   /* stamped by build.py: YYYYMMDD.HHMM (UTC) */
 const THOST="https://hyxiagexyptzvetqjmnj.supabase.co/functions/v1/trellis-host";
 const SU={st:null,first:true,host:null,run:null,arm:0,armT:0,ban:null,cd:0,cdT:0,t0:Date.now(),poll:0};
 const suBuilt=()=>/^\d{8}\.\d{4}$/.test(TRELLIS_BUILD);
@@ -11182,6 +11212,389 @@ document.addEventListener("input",e=>{ const t=e.target; if(t.closest&&t.closest
 document.addEventListener("change",e=>{ const t=e.target; if(t.closest&&t.closest("#v-host")&&(t.type==="checkbox"||t.tagName==="SELECT")) hoInput(t); },true);
 if(SOLO) setTimeout(hoInit,600);
 
+/* =================== Atlas-style standards map and Helm evidence (Dec 2026) ===================
+   Trellis does this itself; it does not connect to PowerSchool or Atlas.
+   1. Standards map on the administrator Curriculum page: every strand of a subject across the grades,
+      with planned courses, taught units, graded summatives and Helm evidence per step, and gaps and overlaps marked.
+      A unit calendar shows every course at one grade side by side (the horizontal view).
+   2. Helm evidence. Helm session results arrive as a file (JSON or CSV, format in suite/STANDARDS-MAP-AND-HELM.md) or through
+      window.trellisHelmEvidence(batch) when Helm runs in the same page. They are stored on each student's profile (p.ev)
+      as formative evidence per standard: never graded, never changing a mastery level, shown beside it. */
+
+/* ---------- view and admin menu ---------- */
+VIEWS.helmev={t:"Helm evidence",g:"Your school",k:"helmev"};
+if(!document.getElementById("v-helmev")){ const s=document.createElement("section"); s.className="view"; s.id="v-helmev"; s.hidden=true; $("#main .page").appendChild(s); }
+(function(){ const A=PORTALS.admin.nav, i=A.findIndex(x=>x[0]==="a-people"); if(!A.some(x=>x[0]==="helmev")) A.splice(i+1,0,["helmev","Helm evidence","chart"]); PV.helmev=["Helm evidence"]; })();
+
+const SIS={hmsg:"",hprev:null};
+/* ---------- Helm evidence ---------- */
+function csvObjs(txt){ const R=parseCSV(txt); if(R.length<2) return []; const H=R[0].map(h=>String(h).replace(/^\uFEFF/,"").trim());
+  return R.slice(1).map(r=>{ const o={}; H.forEach((h,i)=>{ o[h]=r[i]===undefined?"":r[i]; }); return o; }); }
+const HKIND={quiz:"Quiz",poll:"Poll",exit:"Exit ticket",log:"Growth Log",self:"Self-rating",photo:"Photo of work",game:"Reconnect game",open:"Open response",other:"Activity"};
+function evOf(p){ if(!p) return []; if(!Array.isArray(p.ev)) p.ev=[]; return p.ev; }
+function helmScore(v){ if(v===null||v===undefined||v==="") return null; if(typeof v==="number"&&v>=0&&v<=1&&!Number.isInteger(v)) return Math.max(1,Math.min(4,Math.round(v*3+1))); return parseScore(String(v)); }
+function helmFind(st){ const id=st||{}, lid=lidNorm(id.lid||id.pflx||""), sid=String(id.sid||id.studentNumber||"").trim(), em=String(id.email||"").trim().toLowerCase();
+  return allStudents().find(x=>(lid&&x.s.lid===lid)||(sid&&x.s.sid===sid)||(em&&(x.s.email||"").toLowerCase()===em))||null; }
+/* batch: {v:1,source:"helm",session:{id,title,at,unit},items:[{student:{lid|sid|email},std,kind,score,note,at}]} */
+function helmIngest(batch,dry){
+  const b=batch||{}, ses=b.session||{}, items=Array.isArray(b.items)?b.items:[], res={added:0,dup:0,nomatch:0,nostd:0,stds:{},who:{}};
+  items.forEach(it=>{ const std=String(it.std||it.standard||"").trim(); if(!std){ res.nostd++; return; }
+    const x=helmFind(it.student||it); if(!x){ res.nomatch++; return; }
+    const p=GB.prof[x.k]||(dry?null:(GB.prof[x.k]=normProf({}))), at=+new Date(it.at||ses.at||Date.now())||Date.now(), sess=String(ses.id||it.session||"");
+    const e={at,std,k:HKIND[it.kind]?it.kind:"other",v:helmScore(it.score),n:String(it.note||"").slice(0,280),sess,t:String(ses.title||it.title||"").slice(0,120),u:String(ses.unit||it.unit||"").slice(0,120)};
+    const L=evOf(p||{}); if(sess&&L.some(z=>z.sess===sess&&z.std===std&&z.k===e.k&&z.at===e.at)){ res.dup++; return; }
+    res.added++; res.stds[std]=1; res.who[x.k]=1;
+    if(!dry){ L.push(e); L.sort((a,c)=>a.at-c.at); if(L.length>400) p.ev=L.slice(-400); } });
+  if(!dry) Object.keys(res.who).forEach(k=>gbQueue("prof",null,k));
+  res.students=Object.keys(res.who).length; res.standards=Object.keys(res.stds).length; return res;
+}
+/* the same, from a CSV: student (Learner ID, student number or email), standard, kind, score, date, session, title, unit, note */
+function helmFromCSV(txt){ const R=csvObjs(txt), k=o=>{ const m={}; Object.keys(o).forEach(h=>m[norm(h)]=o[h]); return m; };
+  const items=R.map(k).map(r=>({student:{lid:r["learner id"]||r.lid||r["pflx id"]||"",sid:r["student id"]||r["student number"]||r.sid||"",email:r.email||r["student email"]||""},
+    std:r.standard||r.std||r["standard code"]||"",kind:(r.kind||r.type||"").toLowerCase(),score:r.score||r.level||"",at:r.date||r.at||"",session:r.session||r["session id"]||"",title:r.title||r.activity||"",unit:r.unit||"",note:r.note||r.notes||""}));
+  return {v:1,source:"helm",session:{},items}; }
+window.trellisHelmEvidence=b=>{ const r=helmIngest(b,false); if(S.view==="helmev"||S.view==="student"||S.view==="a-curr") RENDER[S.view](); return r; };
+function helmSample(){ const all=allStudents().slice(0,10); if(!all.length) return null; const stds=[...new Set([].concat(...gbIds().map(id=>GB.cls[id]).filter(Boolean).map(clsStandards)))].slice(0,3); if(!stds.length) return null;
+  const now=Date.now(), items=[]; all.forEach((x,i)=>stds.forEach((s,j)=>{ items.push({student:{sid:x.s.sid,email:x.s.email},std:s,kind:["quiz","exit","log"][j%3],score:((i*7+j*3)%10)/10+0.05,at:new Date(now-(j+1)*864e5).toISOString()}); }));
+  return {v:1,source:"helm",session:{id:"sample-"+now,title:"Sample Helm session (fictional results)",at:new Date(now).toISOString()},items}; }
+
+/* student profile: Helm evidence beside the mastery levels */
+const _rStuH=RENDER.student; RENDER.student=function(){ _rStuH(); const c=curCls(), s=c&&c.students.find(z=>z.id===GBU.sid), el=$("#v-student"); if(!c||!s||!el||(GBU.ptab&&GBU.ptab!=="ov")) return;
+  const L=evOf(GB.prof[skey(s)]); el.querySelectorAll(".helmev").forEach(x=>x.remove()); if(!L.length) return;
+  const by={}; L.forEach(e=>(by[e.std]||(by[e.std]=[])).push(e));
+  const h='<div class="helmev">'+(L.length?card("Evidence from Helm",'<p class="note" style="margin:0 0 10px">Formative evidence from live lessons. It is feedback, never a grade, and never changes a level.</p>'+
+    Object.keys(by).sort().map(cd=>{ const E=by[cd], sc=E.filter(e=>e.v), avg=sc.length?sc.reduce((a,e)=>a+e.v,0)/sc.length:null, last=E[E.length-1], m=mastery(c,s.id,cd);
+      return '<div class="sline"><div><b>'+esc(cd)+'</b><span class="hint2">'+E.length+' entr'+(E.length===1?'y':'ies')+' · latest '+esc(HKIND[last.k]||"Activity")+(last.t?': '+esc(last.t):'')+' · '+esc(new Date(last.at).toLocaleDateString())+'</span></div><span class="hevpair">'+(avg!==null?'<span class="statepill mid" title="Average of Helm checks">Helm '+fmtM(avg)+'</span>':'')+(m!==null?mCell(m):'')+'</span></div>'; }).join("")):'')+'</div>';
+  const after=el.querySelector(".pcard"); if(after) after.insertAdjacentHTML("afterend",h); else el.insertAdjacentHTML("beforeend",h); };
+
+/* ---------- the page ---------- */
+const pl=(n,w)=>n+' '+w+(n===1?'':'s');
+RENDER.helmev=function(){ const el=$("#v-helmev"); if(needData(el)) return;
+  const evN=allStudents().reduce((n,x)=>n+evOf(GB.prof[x.k]).length,0), who=allStudents().filter(x=>evOf(GB.prof[x.k]).length).length;
+  let h='<p class="lede">Helm sends each live session’s results to Trellis, tagged to the standards Trellis plans. Trellis keeps them as formative evidence beside each student’s level. They are never graded, and nothing here is shown to students, families or the public.</p>'+
+   '<div class="gtiles">'+tileN(evN,"Helm evidence entries")+tileN(who,"Students with Helm evidence")+'</div>';
+  h+='<div class="sect">Add results</div><div class="card mapimp"><p class="note" style="margin:0 0 10px">Trellis matches students by Learner ID, then student number, then email. Results already added are skipped.</p>'+
+   '<div class="nextcta" style="margin:0"><label class="btn primary">Add a Helm export<input type="file" accept=".json,.csv,application/json,text/csv" data-helmup="1" hidden></label><button class="btn quiet" type="button" data-helmsample="1">Add sample results (fictional)</button></div><p class="uhelp" id="helmst" role="status">'+esc(SIS.hmsg)+'</p></div>';
+  if(SIS.hprev){ const r=SIS.hprev.r; h+='<div class="card"><div class="ulabel">'+esc(SIS.hprev.name)+'</div><p class="note" style="margin:4px 0 10px">'+pl(r.added,'result')+' for '+pl(r.students,'student')+' on '+pl(r.standards,'standard')+'.'+(r.nomatch?' '+pl(r.nomatch,'row')+' matched no student in Trellis.':'')+(r.dup?' '+r.dup+' were already added.':'')+(r.nostd?' '+r.nostd+' had no standard.':'')+'</p>'+
+    '<div class="nextcta" style="margin:0"><button class="btn primary" type="button" data-helmgo="1"'+(r.added?'':' disabled')+'>Add '+pl(r.added,'result')+'</button><button class="btn quiet" type="button" data-helmcancel="1">Cancel</button></div></div>'; }
+  h+='<div class="nextcta"><button class="btn quiet" type="button" data-nav="a-curr">Curriculum and standards map</button></div>';
+  el.innerHTML=h; countUp(el); };
+
+/* ---------- Atlas-style standards map on the administrator Curriculum page ---------- */
+function smapCells(d){
+  const cs=Object.values(S.courses||{}).filter(c=>c&&c.dept===d.id&&c.a), cells={}, expect={}, key=(t,ri)=>t.id+":"+ri, at=(t,ri)=>cells[key(t,ri)]||(cells[key(t,ri)]={courses:[],units:0,asg:0,ev:0});
+  const evAll={}; allStudents().forEach(x=>evOf(GB.prof[x.k]).forEach(e=>{ evAll[e.std]=(evAll[e.std]||0)+1; }));
+  cs.forEach(c=>{ d.threads.forEach(t=>{ expect[key(t,rungFor(t,c.grade||""))]=1; });
+    const cls=gbIds().map(id=>GB.cls[id]).filter(k=>k&&k.course===c.id);
+    courseStandards(c).forEach(s=>{ if(!s.t) return; const z=at(s.t,s.ri); if(z.courses.indexOf(c)<0) z.courses.push(c);
+      z.units+=(c.units||[]).filter(u=>(u.strands||[]).indexOf(s.code)>=0).length;
+      cls.forEach(k=>k.asg.forEach(a=>{ if(a.type==="summative"&&(a.std.indexOf(s.code)>=0||a.std.indexOf(s.rung[1])>=0)) z.asg++; }));
+      z.ev+=(evAll[s.code]||0)+(s.rung&&s.rung[1]!==s.code?evAll[s.rung[1]]||0:0); }); });
+  return {cs,cells,expect,key};
+}
+function smapHTML(){
+  const di=Math.max(0,DEPTS.findIndex(x=>x.id===GBU.smd)), d=DEPTS[di], v=GBU.smv||"vert";
+  let h='<div class="sect">Standards map</div><p class="note" style="margin:-2px 0 10px">Every strand across the grades, the way Atlas maps it, with one difference: each step also shows what was taught, graded and seen live in Helm.</p>'+
+   '<div class="seg" style="margin-bottom:10px"><button type="button" data-smv="vert" aria-selected="'+(v==="vert")+'">Vertical, by strand</button><button type="button" data-smv="cal" aria-selected="'+(v==="cal")+'">Unit calendar, by grade</button></div>';
+  if(v==="cal") return h+smapCal();
+  const M=smapCells(d);
+  h+='<div class="pillset" style="margin-bottom:12px">'+DEPTS.map(x=>'<button class="pchip" type="button" data-smd="'+x.id+'" aria-pressed="'+(x.id===d.id)+'">'+esc(x.name)+'</button>').join("")+'</div>';
+  if(!M.cs.length) return h+'<div class="card"><p class="note" style="margin:0">No '+esc(d.name)+' course has been designed yet. Build one in the Course builder and its standards appear here.</p></div>';
+  let gaps=0, over=0;
+  h+='<div class="smap">'+d.threads.map(t=>'<div class="smrow"><div class="smt"><b>'+esc(t.name)+'</b><span class="hint2">'+esc(t.focus||"")+'</span></div><div class="smr">'+t.rungs.map((r,ri)=>{ const k=M.key(t,ri), z=M.cells[k], ex=M.expect[k];
+    const st=z?(z.courses.length>1?"over":"on"):ex?"gap":"none"; if(st==="gap") gaps++; if(st==="over") over++;
+    const tip=r[1]+": "+r[2]+(z?"\nCourses: "+z.courses.map(c=>c.title).join(", ")+"\nUnits "+z.units+" · graded tasks "+z.asg+" · Helm evidence "+z.ev:ex?"\nA course exists at this grade but does not target this step.":"");
+    return (z?'<button type="button" class="smc '+st+'" title="'+esc(tip)+'" data-copenc="'+z.courses[0].id+'">':'<span class="smc '+st+'" title="'+esc(tip)+'">')+'<span class="smg">'+esc(r[0])+'</span>'+(z?'<span class="smn">'+z.units+'u · '+z.asg+'g · '+z.ev+'h</span>':st==="gap"?'<span class="smn">gap</span>':'')+(z?'</button>':'</span>'); }).join("")+'</div></div>').join("")+'</div>'+
+   '<div class="legend" style="margin-top:8px"><span><i class="b3"></i>Planned in one course</span><span><i class="b2"></i>Overlap: two or more courses</span><span><i class="b1"></i>Gap at a grade the school teaches</span><span><b>u</b> units · <b>g</b> graded tasks · <b>h</b> Helm evidence</span></div>'+
+   '<p class="note" style="margin-top:8px">'+gaps+' gap'+(gaps===1?'':'s')+' and '+over+' overlap'+(over===1?'':'s')+' in '+esc(d.name)+'. Tap a step to open its course.</p>'+
+   '<div class="nextcta"><button class="btn" type="button" data-smcsv="1">Download the map (CSV)</button><span class="uhelp" id="smst" role="status"></span></div>';
+  return h;
+}
+function smapCal(){
+  const cs=Object.values(S.courses||{}).filter(c=>c&&c.units&&c.units.length), G=[...new Set(cs.map(c=>c.grade||""))].sort((a,b)=>(a==="K"?0:+a||99)-(b==="K"?0:+b||99));
+  if(!cs.length) return '<div class="card"><p class="note" style="margin:0">No course has units yet.</p></div>';
+  const g=G.indexOf(GBU.smg)>=0?GBU.smg:G[0], row=cs.filter(c=>(c.grade||"")===g), W=Math.max(...row.map(c=>c.units.reduce((n,u)=>n+(+u.weeks||0),0)),1);
+  return '<div class="pillset" style="margin-bottom:12px">'+G.map(x=>'<button class="pchip" type="button" data-smg="'+esc(x)+'" aria-pressed="'+(x===g)+'">'+esc(x?gl(x):"No grade")+'</button>').join("")+'</div>'+
+   '<div class="smcal">'+row.map(c=>{ let w0=0; return '<div class="smcr"><button type="button" class="thbtn" data-copenc="'+c.id+'">'+esc(c.title)+'</button><div class="smbar">'+c.units.map((u,i)=>{ const w=+u.weeks||1, l=w0; w0+=w;
+     return '<span class="smu c'+(i%4)+'" style="left:'+(l/W*100)+'%;width:'+(w/W*100)+'%" title="'+esc(u.title+" · "+w+" weeks"+(u.strands&&u.strands.length?" · "+u.strands.join(", "):""))+'">'+esc(u.title)+'</span>'; }).join("")+'</div></div>'; }).join("")+
+   '<div class="smcr smwk"><span></span><div class="smbar">'+Array.from({length:Math.floor((W-1)/4)+1},(_,i)=>'<span style="left:'+(i*4/W*100)+'%">Wk '+(i*4+1)+'</span>').join("")+'</div></div></div>'+
+   '<p class="note" style="margin-top:8px">Every '+esc(g?gl(g):"")+' course side by side, the horizontal view: line up units across subjects to find shared projects and avoid stacking big assessments in the same weeks.</p>';
+}
+function smapCSV(){ const rows=[["Subject","Strand","Step","Code","Standard","Courses","Units","Graded tasks","Helm evidence","State"]];
+  DEPTS.forEach(d=>{ const M=smapCells(d); if(!M.cs.length) return; d.threads.forEach(t=>t.rungs.forEach((r,ri)=>{ const k=M.key(t,ri), z=M.cells[k], ex=M.expect[k];
+    rows.push([d.name,t.name,r[0],r[1],r[2],z?z.courses.map(c=>c.title).join("; "):"",z?z.units:0,z?z.asg:0,z?z.ev:0,z?(z.courses.length>1?"Overlap":"Planned"):ex?"Gap":""]); })); });
+  return rows; }
+const _rACurr=RENDER["a-curr"]; RENDER["a-curr"]=function(){ _rACurr(); const el=$("#v-a-curr"); if(!el) return; const all=el.querySelectorAll(".nextcta"), cta=all[all.length-1]; const h=smapHTML(); if(cta) cta.insertAdjacentHTML("beforebegin",h); else el.insertAdjacentHTML("beforeend",h); };
+
+/* ---------- events ---------- */
+async function sisDl(name,rows,stId){ const st=$("#"+stId); try{ await (dlFn||DL_SHIM).save({filename:name,data:new Blob([toCSV(rows)],{type:"text/csv"})}); if(st) st.textContent="Saved "+name+" ("+(rows.length-1)+" rows)."; }catch(e){ if(st) st.textContent=e&&e.code==="declined"?"Download cancelled.":"The download didn’t start. Try again."; } }
+function smapClick(t){ let e;
+  if((e=t.closest("[data-smv]"))){ GBU.smv=e.dataset.smv; RENDER["a-curr"](); return true; }
+  if((e=t.closest("[data-smd]"))){ GBU.smd=e.dataset.smd; RENDER["a-curr"](); return true; }
+  if((e=t.closest("[data-smg]"))){ GBU.smg=e.dataset.smg; RENDER["a-curr"](); return true; }
+  if(t.closest("[data-smcsv]")){ sisDl("standards-map-"+today()+".csv",smapCSV(),"smst"); return true; }
+  if(!t.closest("#v-helmev")) return false;
+  if(t.closest("[data-helmsample]")){ const b=helmSample(); if(!b){ SIS.hmsg="Add a class with students and standards first (a sample class works)."; RENDER.helmev(); return true; } SIS.hprev={name:"Sample Helm session",b,r:helmIngest(b,true)}; SIS.hmsg=""; RENDER.helmev(); return true; }
+  if(t.closest("[data-helmcancel]")){ SIS.hprev=null; RENDER.helmev(); return true; }
+  if(t.closest("[data-helmgo]")){ if(!SIS.hprev) return true; const r=helmIngest(SIS.hprev.b,false); SIS.hprev=null; SIS.hmsg="Added "+pl(r.added,"Helm result")+" for "+pl(r.students,"student")+". They show on each student profile and in the standards map."; RENDER.helmev(); return true; }
+  return false; }
+document.addEventListener("change",async e=>{ const t=e.target; if(!t.matches) return;
+  if(t.matches("[data-helmup]")&&t.files&&t.files[0]){ const f=t.files[0], txt=await f.text(); let b;
+    try{ b=/\.json$/i.test(f.name)||/^\s*[\[{]/.test(txt)?JSON.parse(txt):helmFromCSV(txt); if(Array.isArray(b)) b={v:1,items:b}; }catch(x){ SIS.hmsg="That file isn’t a Helm export Trellis can read."; RENDER.helmev(); return; }
+    SIS.hprev={name:f.name.slice(0,80),b,r:helmIngest(b,true)}; SIS.hmsg=""; RENDER.helmev(); } });
+
+/* =================== School record: one shared database per school ===================
+   When someone signs in to Trellis with their school email and PIN, classes, rosters, grades, attendance and
+   student profiles are kept once per school (trellis-api, school/...), not in each teacher's private space:
+     school/classes/<id>            the class, with its owner (teacher) and co-teachers
+     school/classes/<id>/work/<a>   results for one assessment
+     school/attendance/<id>         the class's attendance
+     school/students/<key>          one profile per student, shared by every class they take
+   Teachers load the classes they own or co-teach; administrators load every class in the school.
+   Each save sends the version it started from. If someone else saved in between, the two versions are merged
+   (both people's changes kept; where both changed the same field, the later save wins) and saved again.
+   The first sign-in moves the teacher's existing classes and profiles into the school record and leaves the
+   old private copy in place as a backup. Inside Claude (no sign-in) Trellis keeps the private storage. */
+const clone=x=>JSON.parse(JSON.stringify(x));
+const gbAll=()=>GB.sch&&GB.sch.length?GB.order.concat(GB.sch):GB.order;
+/* the classes a page should cover: the whole school in the Administrator portal, your own classes elsewhere */
+const gbIds=()=>portal()==="admin"?gbAll():GB.order;
+const sdbKey=(kind,cid,aid)=>kind==="cls"?"cls:"+cid:kind==="prof"?"prof:"+aid:"work:"+cid+":"+aid;
+const sdbNorm=(kind,d)=>kind==="cls"?normCls(clone(d)):kind==="prof"?normProf(clone(d)):clone(d);
+
+/* three-way merge: b = last version both sides shared, l = this page's version, r = the server's version now */
+function merge3(b,l,r){
+  const J=x=>JSON.stringify(x);
+  if(J(l)===J(r)) return l;
+  if(J(l)===J(b)) return r;
+  if(J(r)===J(b)) return l;
+  const obj=x=>!!x&&typeof x==="object"&&!Array.isArray(x);
+  if(obj(l)&&obj(r)){ const bo=obj(b)?b:{}, o={}; new Set(Object.keys(r).concat(Object.keys(l))).forEach(k=>{ const v=merge3(bo[k],l[k],r[k]); if(v!==undefined) o[k]=v; }); return o; }
+  if(Array.isArray(l)&&Array.isArray(r)){
+    const bl=Array.isArray(b)?b:[], hasId=a=>a.every(e=>obj(e)&&e.id!=null);
+    if(hasId(l)&&hasId(r)&&hasId(bl)){ // lists of records (students, assessments, log entries): merge record by record
+      const bm=new Map(bl.map(e=>[e.id,e])), lm=new Map(l.map(e=>[e.id,e])), rm=new Map(r.map(e=>[e.id,e])), out=[];
+      r.map(e=>e.id).concat(l.map(e=>e.id).filter(id=>!rm.has(id))).forEach(id=>{ const v=merge3(bm.get(id),lm.get(id),rm.get(id)); if(v!==undefined) out.push(v); });
+      return out; }
+    const bs=new Set(bl.map(J)), ls=new Set(l.map(J)), rs=new Set(r.map(J)); // plain lists: keep what either side added, drop what either removed
+    return r.filter(x=>!(bs.has(J(x))&&!ls.has(J(x)))).concat(l.filter(x=>!rs.has(J(x))&&!bs.has(J(x))));
+  }
+  return l;
+}
+function sdbCur(kind,cid,aid){ if(kind==="cls") return GB.cls[cid]; if(kind==="prof") return GB.prof[aid]; const w=(GB.work[cid]||{})[aid]; return w?{r:w}:undefined; }
+function sdbApply(kind,cid,aid,d){
+  if(kind==="work"){ (GB.work[cid]||(GB.work[cid]={}))[aid]=d.r||{}; return; }
+  const o=kind==="cls"?GB.cls[cid]:GB.prof[aid]; if(!o) return;
+  Object.keys(o).forEach(k=>{ delete o[k]; }); Object.assign(o,sdbNorm(kind,d));
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function sdbClsIdle(){ for(let i=0;i<60&&Object.keys(GQ).some(k=>k.indexOf("cls:")===0&&(GQ[k].dirty||GQ[k].busy));i++) await sleep(100); }
+async function sdbPut(kind,cid,aid,data){
+  const k=sdbKey(kind,cid,aid), ref=gbRef(kind,cid,aid); let merged=false;
+  if(kind!=="cls") await sdbClsIdle(); // a new student's class is saved before their profile and results
+  for(let i=0;i<5;i++){
+    let r;
+    try{ r=await ref.setIf(data,GB.at[k]===undefined?null:GB.at[k]); }
+    catch(e){ if(e&&e.code==="invalid_argument"&&kind!=="cls"&&i<2){ await sleep(1200); continue; } throw e; }
+    if(r.ok){ GB.at[k]=r.at; GB.snap[k]=JSON.stringify(data);
+      if(merged&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")&&RENDER[S.view]) RENDER[S.view]();
+      return; }
+    const cur=sdbCur(kind,cid,aid); if(cur===undefined) return;
+    const remote=r.exists?sdbNorm(kind,r.data):{}, base=GB.snap[k]?JSON.parse(GB.snap[k]):{};
+    data=merge3(base,clone(cur),remote); GB.at[k]=r.exists?r.at:null; GB.snap[k]=JSON.stringify(remote);
+    sdbApply(kind,cid,aid,data); merged=true;
+  }
+  throw {code:"busy"};
+}
+
+async function sdbLoad(db,uid){
+  GB.school=true; GB.sch=[]; GB.at={}; GB.snap={};
+  const mine=await db.collection(GB.base).get(), own={};
+  mine.docs.forEach(d=>{ own[d.id]=d; });
+  if(own.gborg){ const b=own.gborg.data(); if(b) GB.org=normOrg(clone(b)); }
+  if(own.gbset){ const b=own.gbset.data(); if(b) GB.set=normSet(clone(b)); }
+  const ix=own.gbindex?own.gbindex.data():null, ids=ix&&Array.isArray(ix.classes)?ix.classes.slice():[];
+  if(!(ix&&ix.school)) await sdbMigrate(db,own,ids);
+  const [cl,st]=await Promise.all([db.collection("school/classes").get(),db.collection("school/students").get()]);
+  cl.docs.forEach(d=>{ const b=d.data(); if(!b) return; const c=normCls(clone(b)); c.id=d.id; GB.cls[d.id]=c; GB.work[d.id]={}; GB.at["cls:"+d.id]=d.at; GB.snap["cls:"+d.id]=JSON.stringify(c); });
+  const isMine=c=>c.owner===uid||(Array.isArray(c.teachers)&&c.teachers.indexOf(uid)>=0);
+  GB.order=ids.filter(id=>GB.cls[id]&&isMine(GB.cls[id]));
+  Object.keys(GB.cls).sort((a,b)=>(GB.cls[b].updated||0)-(GB.cls[a].updated||0)).forEach(id=>{ if(GB.order.indexOf(id)>=0) return; if(isMine(GB.cls[id])) GB.order.push(id); else GB.sch.push(id); });
+  st.docs.forEach(d=>{ const b=d.data(); if(!b) return; const p=normProf(clone(b)); GB.prof[d.id]=p; GB.at["prof:"+d.id]=d.at; GB.snap["prof:"+d.id]=JSON.stringify(p); });
+  await Promise.all(gbAll().map(async cid=>{ const ws=await db.collection("school/classes/"+cid+"/work").get();
+    ws.docs.forEach(d=>{ const b=d.data(); if(!b||!b.r) return; GB.work[cid][d.id]=clone(b.r); GB.at["work:"+cid+":"+d.id]=d.at; GB.snap["work:"+cid+":"+d.id]=JSON.stringify({r:b.r}); }); }));
+}
+/* first sign-in: copy this teacher's private classes, results, attendance and profiles into the school record */
+async function sdbMigrate(db,own,ids){
+  const base=GB.base;
+  for(const cid of ids){ const d=own["cls-"+cid]; if(!d||!d.data()) continue;
+    try{
+      const c=clone(d.data()); c.owner=GB.uid; c.teachers=Array.isArray(c.teachers)?c.teachers:[];
+      const r=await db.doc("school/classes/"+cid).setIf(c,null); if(r.conflict) continue;
+      const ws=await db.collection(base+"/cls-"+cid+"/work").get();
+      await Promise.all(ws.docs.map(w=>db.doc("school/classes/"+cid+"/work/"+w.id).set(w.data())));
+      const a=own["att-"+cid]; if(a&&a.data()) await db.doc("school/attendance/"+cid).set(a.data());
+    }catch(e){}
+  }
+  for(const id of Object.keys(own)){ if(id.indexOf("prof-")!==0||!own[id].data()) continue; const key=id.slice(5), p=clone(own[id].data());
+    try{ const r=await db.doc("school/students/"+key).setIf(p,null); if(r.conflict&&r.exists) await db.doc("school/students/"+key).setIf(merge3({},p,r.data),r.at); }catch(e){}
+  }
+  await db.doc(base+"/gbindex").set({classes:ids,v:1,school:1});
+}
+
+/* ---------- Administrator: every teacher and class in the school ---------- */
+const SDB={names:{},asked:{}};
+function sdbNames(ids){
+  const need=ids.filter(id=>/^[0-9a-f-]{36}$/.test(id)&&!SDB.names[id]&&!SDB.asked[id]); if(!need.length) return;
+  need.forEach(id=>{ SDB.asked[id]=1; });
+  api("/v1/profiles",{method:"POST",body:{ids:need}}).then(j=>{ Object.keys(j.profiles||{}).forEach(id=>{ const p=j.profiles[id]; SDB.names[id]=p.name||p.email||""; }); if(S.view==="a-people"||S.view==="a-heat"||(S.view==="class"&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||""))) RENDER[S.view](); }).catch(()=>{});
+}
+const sdbTName=id=>id===GB.uid?"You":SDB.names[id]||"A teacher";
+const _aPeopleSDB=RENDER["a-people"];
+RENDER["a-people"]=function(){
+  if(!GB.school) return _aPeopleSDB();
+  const el=$("#v-a-people");
+  if(GB.mode==="loading"){ el.innerHTML='<p class="note">Loading…</p>'; return; }
+  const cls=gbAll().map(id=>GB.cls[id]).filter(Boolean), all=allStudents(), by={};
+  cls.forEach(c=>{ const o=c.owner||""; (by[o]||(by[o]=[])).push(c); });
+  sdbNames(Object.keys(by));
+  const rows=Object.keys(by).map(o=>{ const cs=by[o], st=new Set(); let rv=0, up=0;
+    cs.forEach(c=>{ c.students.forEach(s=>st.add(skey(s))); const n=counts(c); rv+=n.review+n.grade; up=Math.max(up,c.updated||0); });
+    return {o,cs,st:st.size,rv,up}; }).sort((a,b)=>a.o===GB.uid?-1:b.o===GB.uid?1:sdbTName(a.o).localeCompare(sdbTName(b.o)));
+  const when=t=>t?new Date(t).toLocaleDateString(undefined,{day:"numeric",month:"short"}):"";
+  el.innerHTML='<p class="lede">Every teacher’s classes in one school record. Teachers see only their own classes; you see them all.</p>'+
+   '<div class="sect" style="margin-top:0">Teachers</div>'+(rows.length?'<div class="tscroll"><table class="mx"><thead><tr><th>Teacher</th><th>Classes</th><th>Students</th><th>To review or grade</th><th>Last saved</th></tr></thead><tbody>'+
+     rows.map(x=>'<tr><td><b>'+esc(sdbTName(x.o))+'</b></td><td>'+x.cs.length+'</td><td>'+x.st+'</td><td>'+x.rv+'</td><td>'+when(x.up)+'</td></tr>').join("")+'</tbody></table></div>'
+     :'<div class="card"><p class="note" style="margin:0">No classes yet. They appear here as soon as a teacher sets one up.</p></div>')+
+   '<div class="sect">Classes</div><div class="clist">'+cls.map(c=>'<button type="button" class="crow" data-gbopen="'+c.id+'"><b>'+esc(c.name)+'</b><span>'+esc(sdbTName(c.owner||""))+' · '+pl(c.students.length,"student")+' · '+pl(c.asg.length,"assignment")+'</span>'+CHEV+'</button>').join("")+'</div>'+
+   '<div class="sect">Students</div><p class="note" style="margin:-2px 0 10px">'+pl(all.length,"student")+', each with one profile shared by every class they take. Search, filter and open any profile in the directory.</p><button class="btn primary" type="button" data-nav="directory">Open the student directory</button>';
+};
+
+/* =================== Live school: co-teachers, curriculum-to-gradebook sync, standards heatmap =================== */
+
+/* ---------- 1. Co-teachers: the class owner shares a class with other staff (school record only) ---------- */
+const CT={q:"",res:[],t:0,msg:""};
+const ctOwner=c=>!!c&&(c.owner===GB.uid||kvAdmin());
+function ctHTML(c){
+  if(!GB.school) return "";
+  const t=Array.isArray(c.teachers)?c.teachers:[], own=ctOwner(c); sdbNames(t.concat(c.owner?[c.owner]:[]));
+  let h='<div class="cfield"><span class="ulabel">Co-teachers</span>';
+  if(!own) h+='<p class="note" style="margin:0 0 8px">'+esc(sdbTName(c.owner||""))+' shared this class with you. You see and grade it together; only they change who it’s shared with.</p>';
+  else h+='<p class="hint2" style="margin:0 0 8px">Co-teachers see this class and its students, take attendance and grade. Learning support, ELD and gifted specialists can plan and assess here with you.</p>';
+  h+=t.length?'<div class="pillset" style="margin-bottom:8px">'+t.map(id=>'<span class="pchip" aria-pressed="true">'+esc(sdbTName(id))+(own?' <button class="mini" type="button" data-ctrm="'+id+'" aria-label="Remove '+esc(sdbTName(id))+'">Remove</button>':'')+'</span>').join("")+'</div>'
+    :'<p class="note" style="margin:0 0 8px">No co-teachers yet.</p>';
+  if(own) h+='<label for="ctq">Add a co-teacher</label><input class="uin" id="ctq" data-ctq="1" autocomplete="off" placeholder="Name or school email" value="'+esc(CT.q)+'"><div id="ctres" role="status">'+ctRes(c)+'</div>';
+  return h+'</div>';
+}
+function ctRes(c){
+  if(CT.msg) return '<p class="uhelp">'+esc(CT.msg)+'</p>';
+  if(!CT.q.trim()) return "";
+  const t=c.teachers||[], xs=CT.res.filter(p=>p.id!==c.owner&&t.indexOf(p.id)<0);
+  if(!xs.length) return '<p class="uhelp">No one at your school matches “'+esc(CT.q.trim())+'”.</p>';
+  return '<div class="clist" style="margin-top:6px">'+xs.slice(0,6).map(p=>'<button type="button" class="crow" data-ctadd="'+p.id+'" data-ctname="'+esc(p.name||p.email)+'"><b>'+esc(p.name||p.email)+'</b><span>'+esc(p.email||"")+' · Add as co-teacher</span>'+CHEV+'</button>').join("")+'</div>';
+}
+const _tabSetCT=tabSet;
+tabSet=function(c){
+  let h=_tabSetCT(c); if(!GB.school) return h;
+  h=h.replace('<div class="nextcta"><button class="mini" type="button" data-gb="delcls"',ctHTML(c)+'<div class="nextcta"><button class="mini" type="button" data-gb="delcls"');
+  if(c.owner&&c.owner!==GB.uid) h=h.replace("Tap again to delete this class and every record in it","Tap again to take this class off your list").replace(">Delete this class<",">Leave this class<");
+  return h;
+};
+document.addEventListener("input",e=>{ const t=e.target; if(!(t.matches&&t.matches("[data-ctq]"))) return; CT.q=t.value; CT.msg=""; clearTimeout(CT.t);
+  CT.t=setTimeout(async()=>{ const q=CT.q.trim(), c=curCls(); if(!c) return; if(q.length<2){ CT.res=[]; }
+    else{ try{ CT.res=await KVUSER.search(q); }catch(x){ CT.res=[]; CT.msg="Trellis couldn’t search your school just now. Try again in a moment."; } }
+    if(q!==CT.q.trim()) return; const r=$("#ctres"); if(r) r.innerHTML=ctRes(c); },250); });
+document.addEventListener("click",e=>{ const t=e.target.closest&&e.target.closest("[data-ctadd],[data-ctrm]"); if(!t) return; const c=curCls(); if(!c||!ctOwner(c)) return;
+  c.teachers=Array.isArray(c.teachers)?c.teachers:[];
+  if(t.dataset.ctadd){ const id=t.dataset.ctadd; if(c.teachers.indexOf(id)<0) c.teachers.push(id); SDB.names[id]=t.dataset.ctname||SDB.names[id]; CT.q=""; CT.res=[]; }
+  else c.teachers=c.teachers.filter(x=>x!==t.dataset.ctrm);
+  saveCls(c.id); RENDER.class(); });
+
+/* ---------- 2. Curriculum-to-gradebook sync: a class linked to a course follows its assessment map ----------
+   New formatives and summatives in the course appear in the class; a unit's changed standards flow to its
+   assignments (standards that already have scores are kept). Nothing is ever deleted from a class. */
+const SYNC={h:{}};
+function syncRows(course){
+  return evidenceRows(course).map(r=>{ const u=course.units[r.i], unit="U"+(r.i+1)+" "+u.title;
+    let title=r.task?"U"+(r.i+1)+" performance task":String(r.e).replace(/^Common assessment:\s*/,"Common assessment: ");
+    const desc=r.task?(u.task.p||""):(title.length>90?title:""); if(title.length>90) title=title.slice(0,88)+"…";
+    return {title,type:r.s?"summative":"formative",phase:r.s?3:(r.ph==="Phase 1"?1:2),std:(u.strands||[]).slice(),unit,desc}; });
+}
+function scoredStds(c,a){ const out={}, w=(GB.work[c.id]||{})[a.id]||{}; Object.keys(w).forEach(sid=>{ const sc=(w[sid]||{}).scores||{}; Object.keys(sc).forEach(k=>{ if(sc[k]!==""&&sc[k]!=null) out[k]=1; }); }); return out; }
+function courseSync(c,force){
+  if(!c||!c.course||c.nosync) return 0; const course=S.courses&&S.courses[c.course]; if(!course) return 0;
+  let rows; try{ rows=syncRows(course); }catch(e){ return 0; }
+  const h=JSON.stringify(rows); if(!force&&SYNC.h[c.id]===h) return 0; SYNC.h[c.id]=h;
+  let n=0; const by={}; c.asg.forEach(a=>{ by[(a.title||"").toLowerCase()]=a; });
+  rows.forEach(r=>{ const a=by[r.title.toLowerCase()];
+    if(!a){ const x={id:gid("a"),title:r.title,type:r.type,phase:r.phase,std:r.std,unit:r.unit,due:"",link:"",desc:r.desc,src:"course"}; c.asg.push(x); by[r.title.toLowerCase()]=x; n++; return; }
+    const keep=scoredStds(c,a), std=r.std.concat(a.std.filter(k=>keep[k]&&r.std.indexOf(k)<0));
+    if(JSON.stringify(std)!==JSON.stringify(a.std)||a.unit!==r.unit){ a.std=std; a.unit=r.unit; n++; } });
+  if(n){ c.synced=Date.now(); saveCls(c.id); } return n;
+}
+function syncAll(){ if(GB.mode!=="db"&&GB.mode!=="memory") return 0; let n=0; GB.order.forEach(id=>{ n+=courseSync(GB.cls[id]); }); return n; }
+setInterval(()=>{ if(document.hidden) return; const n=syncAll(); if(n&&/^(class|classes)$/.test(S.view)&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")) RENDER[S.view](); },4000);
+const _rClassSync=RENDER.class;
+RENDER.class=function(){ courseSync(curCls()); _rClassSync(); const c=curCls(), el=$("#v-class");
+  if(!c||!el||!c.course||!S.courses[c.course]||GBU.ctab!=="asg") return;
+  const card=el.querySelector('[data-gb="fromcourse"]'); if(!card) return; const box=card.closest(".card");
+  box.innerHTML='<p class="note" style="margin:0 0 10px">'+(c.nosync?'Sync is off. New assessments in <b>'+esc(S.courses[c.course].title)+'</b> are not added here.':'Synced with <b>'+esc(S.courses[c.course].title)+'</b>. New formatives and summatives in its assessment map appear here as you plan, and a unit’s standards follow it. Nothing here is ever deleted by the sync.')+'</p>'+
+   '<button class="btn" type="button" data-gbsync="'+(c.nosync?"on":"off")+'">'+(c.nosync?"Turn sync on":"Turn sync off")+'</button>'; };
+document.addEventListener("click",e=>{ const t=e.target.closest&&e.target.closest("[data-gbsync]"); if(!t) return; const c=curCls(); if(!c) return;
+  if(t.dataset.gbsync==="on"){ delete c.nosync; courseSync(c,true); } else c.nosync=true; saveCls(c.id); RENDER.class(); });
+
+/* ---------- 3. Standards heatmap for leaders: every class's mastery by standard, refreshed from the school record ---------- */
+VIEWS["a-heat"]={t:"Standards heatmap",g:"Your school",k:"a-heat"};
+if(!document.getElementById("v-a-heat")){ const s=document.createElement("section"); s.className="view"; s.id="v-a-heat"; s.hidden=true; $("#main .page").appendChild(s); }
+(function(){ const A=PORTALS.admin.nav, i=A.findIndex(x=>x[0]==="a-curr"); if(!A.some(x=>x[0]==="a-heat")) A.splice(i+1,0,["a-heat","Standards heatmap","chart"]); PV["a-heat"]=["Standards heatmap"]; })();
+const HEAT={at:0,busy:false,t:0};
+async function sdbRefresh(){
+  if(!GB.school||GB.mode!=="db"||HEAT.busy) return; HEAT.busy=true;
+  const idle=k=>{ const q=GQ[k]; return !q||(!q.dirty&&!q.busy); };
+  try{
+    const db=GB.db, cl=await db.collection("school/classes").get();
+    cl.docs.forEach(d=>{ const k="cls:"+d.id, b=d.data(); if(!b||GB.at[k]===d.at||!idle("cls:"+d.id+":")) return; const c=normCls(clone(b)); c.id=d.id;
+      if(GB.cls[d.id]) sdbApply("cls",d.id,null,c); else { GB.cls[d.id]=c; GB.work[d.id]={}; const mine=c.owner===GB.uid||(c.teachers||[]).indexOf(GB.uid)>=0; (mine?GB.order:GB.sch).push(d.id); }
+      GB.at[k]=d.at; GB.snap[k]=JSON.stringify(c); });
+    await Promise.all(gbAll().map(async cid=>{ const ws=await db.collection("school/classes/"+cid+"/work").get();
+      ws.docs.forEach(w=>{ const k="work:"+cid+":"+w.id, b=w.data(); if(!b||GB.at[k]===w.at||!idle(k)) return; (GB.work[cid]||(GB.work[cid]={}))[w.id]=clone(b.r||{}); GB.at[k]=w.at; GB.snap[k]=JSON.stringify({r:b.r||{}}); }); }));
+    HEAT.at=Date.now();
+  }catch(e){}
+  HEAT.busy=false;
+}
+function heatData(dept,by){
+  const cls=gbIds().map(id=>GB.cls[id]).filter(c=>c&&(c.dept||"")===dept);
+  const cols=by==="grade"?[...new Set(cls.map(c=>c.grade||""))].sort((a,b)=>(gnum(a)??99)-(gnum(b)??99)).map(g=>({k:g,l:g?gl(g):"No grade",cls:cls.filter(c=>(c.grade||"")===g)}))
+    :cls.map(c=>({k:c.id,l:c.name,sub:sdbTName(c.owner||""),cls:[c]}));
+  if(GB.school) sdbNames(cls.map(c=>c.owner||""));
+  const stds=[], names={}; cls.forEach(c=>clsStandards(c).forEach(cd=>{ if(stds.indexOf(cd)<0){ stds.push(cd); names[cd]=(rubricFor(c,cd)||{}).name||cd; } }));
+  const cell=(cs,cd)=>{ const v=[]; cs.forEach(c=>{ if(clsStandards(c).indexOf(cd)<0) return; c.students.forEach(s=>{ const m=mastery(c,s.id,cd); if(m!==null) v.push(m); }); }); return v; };
+  const grid=stds.map(cd=>({cd,name:names[cd],cells:cols.map(col=>cell(col.cls,cd)),all:cell(cls,cd)}));
+  return {cls,cols,grid};
+}
+const heatAvg=v=>v.length?v.reduce((s,x)=>s+x,0)/v.length:null;
+RENDER["a-heat"]=function(){
+  const el=$("#v-a-heat"); if(needData(el)) return;
+  if(GB.school&&Date.now()-HEAT.at>55000&&!HEAT.busy) sdbRefresh().then(()=>{ if(S.view==="a-heat") RENDER["a-heat"](); });
+  clearTimeout(HEAT.t); HEAT.t=setTimeout(()=>{ if(S.view==="a-heat"&&!document.hidden) RENDER["a-heat"](); },60000);
+  const ds=DEPTS.filter(d=>gbIds().some(id=>GB.cls[id]&&GB.cls[id].dept===d.id));
+  const dept=ds.some(d=>d.id===GBU.hd)?GBU.hd:(ds[0]||{}).id, by=GBU.hby||"class";
+  let h='<p class="lede">How every class is doing on each standard, from graded summative evidence. Formative work is never counted. '+(GB.school?'It refreshes from the school record every minute while this page is open'+(HEAT.at?' (last at '+new Date(HEAT.at).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})+')':'')+'.':'It covers the classes saved in this account.')+'</p>';
+  if(!dept){ el.innerHTML=h+'<div class="card"><p class="note" style="margin:0">No class has a subject yet. Set a class’s subject in its Settings and it appears here.</p></div>'; return; }
+  const D=heatData(dept,by), allV=[].concat(...D.grid.map(r=>r.all)), prof=allV.filter(v=>v>=2.5).length, low=D.grid.filter(r=>{ const a=heatAvg(r.all); return a!==null&&a<2; }).length;
+  h+='<div class="pillset" style="margin:12px 0">'+ds.map(d=>'<button class="pchip" type="button" data-heatd="'+d.id+'" aria-pressed="'+(d.id===dept)+'">'+esc(d.name)+'</button>').join("")+'</div>'+
+    '<div class="seg" style="margin-bottom:12px"><button type="button" data-heatby="class" aria-selected="'+(by==="class")+'">By class</button><button type="button" data-heatby="grade" aria-selected="'+(by==="grade")+'">By grade</button></div>';
+  h+='<div class="gtiles">'+tileN(D.cls.length,D.cls.length===1?"Class":"Classes")+tileN(allV.length?Math.round(prof/allV.length*100):0,"% proficient or above")+tileN(low,"Standards below Developing",'',low?"warn":"")+'</div>';
+  if(!D.grid.length){ el.innerHTML=h+'<div class="card"><p class="note" style="margin:0">These classes have no standards yet. Link a course or tag assignments with standards.</p></div>'; countUp(el); return; }
+  const cellH=v=>{ const a=heatAvg(v); return a===null?'<td><span class="mc none" title="Not yet assessed">–</span></td>':'<td>'+mCell(a).replace('title="','title="'+v.length+' result'+(v.length===1?'':'s')+' · ')+'</td>'; };
+  h+='<div class="tscroll"><table class="mx heat"><thead><tr><th class="sticky">Standard</th>'+D.cols.map(c=>'<th>'+(by==="class"?'<button type="button" class="thbtn" data-gbopen="'+c.k+'">'+esc(c.l)+'</button><small>'+esc(c.sub||"")+'</small>':esc(c.l))+'</th>').join("")+'<th>School</th></tr></thead><tbody>'+
+    D.grid.map(r=>'<tr><td class="sticky"><span class="mcode">'+esc(r.cd)+'</span> '+esc(r.name)+'</td>'+r.cells.map(cellH).join("")+cellH(r.all)+'</tr>').join("")+'</tbody></table></div>'+
+    '<div class="legend">'+BANDS.map(b=>'<span><i class="'+b.k+'"></i>'+b.n+'</span>').join("")+'<span><i class="nb"></i>Not yet assessed</span></div>';
+  el.innerHTML=h; countUp(el);
+};
+document.addEventListener("click",e=>{ const t=e.target.closest&&e.target.closest("[data-heatd],[data-heatby]"); if(!t) return;
+  if(t.dataset.heatd) GBU.hd=t.dataset.heatd; else GBU.hby=t.dataset.heatby; RENDER["a-heat"](); });
+
 RENDER.unit=renderUnit;
 
 function keepGrade(){
@@ -11195,7 +11608,7 @@ document.addEventListener("click",e=>{
   const ts=t.closest("[data-theme-set]"); if(ts){setTheme(ts.dataset.themeSet,ts);return;}
   if(t.closest("#dscrim")||t.closest("#closeside")){drawer(false);return;}
   const nv=t.closest("[data-nav]"); if(nv){nav(nv.dataset.nav);return;}
-  if(acClick(t)||asgClick(t)||authClick(t)||attClick(t)||mapClick(t)||intClick(t)||gapClick(t)||opsClick(t)||startClick(t)||houseClick(t)||profClick(t)||brandClick(t)||cinClick(t)||fmtClick(t)||pdxClick(t)||pdClick(t)) return;
+  if(smapClick(t)||acClick(t)||asgClick(t)||authClick(t)||attClick(t)||mapClick(t)||intClick(t)||gapClick(t)||opsClick(t)||startClick(t)||houseClick(t)||profClick(t)||brandClick(t)||cinClick(t)||fmtClick(t)||pdxClick(t)||pdClick(t)) return;
   if(portalClick(t)) return;
   if(gbOrgClick(t)) return;
   if(pubClick(t)) return;
