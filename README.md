@@ -1,2 +1,3 @@
-# trellis-beta
-Trellis Beta by The Tomorrow Teacher (built site only; source is private)
+# Trellis Beta
+
+The published Trellis site (GitHub Pages) by The Tomorrow Teacher. Built from a private source repo; do not edit here.
