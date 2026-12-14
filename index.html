@@ -3002,7 +3002,7 @@ let S={view:"home",dept:"innov",thread:"n1",grade:5,open:-1,pri:{},act:"",ev:"",
 let had=false;
 try{const r=localStorage.getItem(KEY); if(r){had=true; S=Object.assign(S,JSON.parse(r));}}catch(e){}
 if(S.picked===undefined) S.picked=had;
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){} try{ if(typeof soloStateSave==="function") soloStateSave(); }catch(e){}};
 
 const dept=()=>DEPTS.find(d=>d.id===S.dept)||DEPTS[0];
 const thread=()=>{const d=dept(); return d.threads.find(t=>t.id===S.thread)||d.threads[0];};
@@ -3619,7 +3619,7 @@ function startMic(btn){
 let sampleFn=null, dlFn=null, aiDenied=false;
 /* Outside Claude (a standalone host) the page has no "downloads" capability, so fall back to an ordinary browser download. */
 const DL_SHIM={save:async o=>{ const d=o.data, blob=d instanceof Blob?d:new Blob([d],{type:/\.pdf$/i.test(o.filename||"")?"application/pdf":/\.ics$/i.test(o.filename||"")?"text/calendar":"application/octet-stream"}); const u=URL.createObjectURL(blob), a=document.createElement("a"); a.href=u; a.download=o.filename||"download"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),4000); }};
-const useCap=n=>(window.claude&&typeof window.claude.use==="function")?window.claude.use(n).catch(()=>null).then(x=>x||(n==="downloads"?DL_SHIM:null)):Promise.resolve(n==="downloads"?DL_SHIM:null);
+const useCap=n=>(window.claude&&typeof window.claude.use==="function")?window.claude.use(n).catch(()=>null).then(x=>x||(n==="downloads"?DL_SHIM:null)):Promise.resolve().then(()=>typeof soloCap==="function"?soloCap(n):null).then(x=>x||(n==="downloads"?DL_SHIM:null));
 useCap("sample").then(f=>{sampleFn=f; if(S.view==="builder"||S.view==="course") RENDER[S.view]();});
 useCap("downloads").then(f=>{dlFn=f; if(S.view==="course") RENDER.course();});
 const aiReady=()=>!!sampleFn&&!aiDenied;
@@ -8304,7 +8304,8 @@ function authCan(p){ if(!authIn()) return false; if(p==="public") return true; c
 function authStart(){ return authIn()?(authPortals().length>1||!authPortals().length?"hub":null):"login"; }
 function authGuard(v){ if(v==="login") return authIn()?"hub":v; if(v==="hub"||v==="fam-go") return authIn()?v:"login"; if(!authIn()) return "login"; if(AUTH.st.mode==="account"&&!AUTH.ready) return null; if(v==="start"&&!authCan("teacher")) return "hub"; const p=PORTALS[S.portal]?S.portal:"teacher"; if(!authCan(p)) return "hub"; return null; }
 async function authInit(){
-  const [user,db]=await Promise.all([useCap("user"),useCap("db")]); AUTH.user=user; AUTH.db=db;
+  const inClaude=!!(window.claude&&typeof window.claude.use==="function"); /* outside Claude, sign-in and roles come from the Trellis API, not these */
+  const [user,db]=inClaude?await Promise.all([useCap("user"),useCap("db")]):[null,null]; AUTH.user=user; AUTH.db=db;
   if(user){ try{ AUTH.uid=await user.id(); }catch(e){} try{ AUTH.owner=!!(await user.isOwner()); }catch(e){} try{ AUTH.editor=!!(await user.canEdit()); }catch(e){}
     try{ const me=await user.me(); AUTH.name=(me&&me.name)||""; }catch(e){} }
   if(db){ try{ const d=await db.doc("pub/roles").get(); if(d.exists){ const b=d.data(); AUTH.dir=b&&b.u&&typeof b.u==="object"?JSON.parse(JSON.stringify(b.u)):{}; } }catch(e){} }
@@ -9331,7 +9332,8 @@ async function api(path,o){ o=o||{}; const h={"content-type":"application/json"}
   const j=await r.json().catch(()=>({}));
   if(r.status===401&&t&&!o.login) apiSignedOut();
   if(!r.ok){ const e=new Error(j.error||("HTTP "+r.status)); e.status=r.status; e.body=j; throw e; } return j; }
-function apiSignedOut(){ authSet(null); PD.rec=null; PD.mode="memory"; LG.msg="Your sign-in ended. Sign in again with your email and PIN."; document.body.dataset.auth="out"; nav("login"); }
+let apiOut=false;
+function apiSignedOut(){ apiOut=true; authSet(null); PD.rec=null; PD.mode="memory"; LG.msg="Your sign-in ended. Sign in again with your email and PIN."; document.body.dataset.auth="out"; nav("login"); }
 if(SOLO){
   INV.form.link=location.origin+location.pathname;
   /* sign-in: email + PIN checked by the server, for the chosen portal only */
@@ -9341,8 +9343,10 @@ if(SOLO){
     if(!/^\d{4}$/.test(pin)) return say("Enter the 4-digit PIN from your email.");
     LG.busy=true; LG.msg=""; RENDER.login();
     try{ const j=await api("/v1/login",{method:"POST",body:{email,pin,portal:R[0]},login:true}), me=j.me||{};
-      authSet({mode:"invite",api:true,token:j.token,roles:me.roles||[R[0]],name:me.name||email.split("@")[0],email,school:me.school||"",schoolName:me.schoolName||"",via:R[0]});
+      authSet({mode:"invite",api:true,token:j.token,id:me.id||"",roles:me.roles||[R[0]],name:me.name||email.split("@")[0],email,school:me.school||"",schoolName:me.schoolName||"",via:R[0]});
       LG.pin=""; LG.busy=false; LG.msg=""; INV.loaded=false; await pdApiLoad(); lgEnter(R[0]);
+      /* reload once so every part of Trellis opens its school data from Supabase with this sign-in */
+      try{ save(); }catch(e){} setTimeout(()=>location.reload(),60);
     }catch(e){ say((e.body&&e.body.error)||"Sign-in didn’t work just now. Try again in a moment."); } };
   /* educators without a school PIN can still start as a guest (progress kept in this browser) */
   const _loginA=RENDER.login; RENDER.login=function(){ _loginA(); const c=$("#v-login .pfl-card"); if(!c) return;
@@ -9353,7 +9357,7 @@ if(SOLO){
     if(t.closest("[data-lgpinform]")){ e.stopImmediatePropagation(); LG.guest=false; LG.msg=""; RENDER.login(); return; }
     if(t.closest("[data-lgback]")) LG.guest=false; },true);
   /* signing out ends the session on the server too */
-  const _authSetA=authSet; authSet=function(st){ const old=apiTok(); _authSetA(st); if(old&&(!st||st.token!==old)){ try{ fetch(TAPI+"/v1/logout",{method:"POST",headers:{authorization:"Bearer "+old}}).catch(()=>{}); }catch(e){} if(!st){ PD.rec=null; PD.mode="memory"; } } };
+  const _authSetA=authSet; authSet=function(st){ const old=apiTok(); _authSetA(st); if(old&&(!st||st.token!==old)){ try{ fetch(TAPI+"/v1/logout",{method:"POST",headers:{authorization:"Bearer "+old},keepalive:true}).catch(()=>{}); }catch(e){} if(!st){ PD.rec=null; PD.mode="memory"; if(!apiOut) setTimeout(()=>location.reload(),60); } } };
 }
 /* professional learning record, saved to the person's account */
 async function pdApiLoad(){ if(!apiTok()) return; PD.mode="loading"; pdRender();
@@ -9403,6 +9407,49 @@ if(SOLO){
       try{ await api("/v1/people/"+x.key+"/active",{method:"POST",body:{active:false}}); x.off=true; INV.msg="Access removed for "+x.name+"."; }catch(z){ INV.msg=(z.body&&z.body.error)||"Only school leaders can do that."; } RENDER["a-roles"](); return; } },true);
   if(apiTok()) setTimeout(()=>{ pdApiLoad(); },0);
 }
+
+/* =================== School data in Supabase (v2) ===================
+   Outside Claude, the page's storage calls (calendars, events, published courses, PD settings, gradebook, discussions)
+   go to trellis-api /v1/kv, kept per school in trellis.app_data. The server decides who may read and change what. */
+function kvFail(e){ const x=new Error((e&&e.message)||"failed"); x.code=e&&e.status===403?"invalid_argument":"unavailable"; x.status=e&&e.status; throw x; }
+const kvQ=p=>encodeURIComponent(p);
+function kvDoc(path){ const id=path.split("/").pop(); return { id, path,
+  get:async()=>{ const j=await api("/v1/kv?p="+kvQ(path)).catch(kvFail); return {id,exists:!!j.exists,data:()=>j.exists?j.data:undefined}; },
+  set:async d=>{ await api("/v1/kv",{method:"PUT",body:{p:path,data:JSON.parse(JSON.stringify(d))}}).catch(kvFail); },
+  delete:async()=>{ await api("/v1/kv?p="+kvQ(path),{method:"DELETE"}).catch(kvFail); },
+  collection:n=>kvCol(path+"/"+n) }; }
+function kvCol(path){ return { id:path.split("/").pop(), path, doc:id=>kvDoc(path+"/"+id),
+  get:async()=>{ const j=await api("/v1/kv?c="+kvQ(path)).catch(kvFail); const docs=(j.docs||[]).map(d=>({id:d.id,exists:true,data:()=>d.data})); return {docs,size:docs.length,empty:!docs.length,forEach:f=>docs.forEach(f)}; } }; }
+const KVDB={doc:kvDoc,collection:kvCol};
+async function kvMeId(){ if(AUTH.st&&AUTH.st.id) return AUTH.st.id; try{ const j=await api("/v1/me"); if(j.me&&j.me.id&&AUTH.st){ AUTH.st.id=j.me.id; authSet(AUTH.st); } return (j.me&&j.me.id)||null; }catch(e){ return null; } }
+const kvAdmin=()=>!!(AUTH.st&&(AUTH.st.roles||[]).indexOf("admin")>=0);
+const KVUSER={ id:kvMeId, isOwner:async()=>kvAdmin(), canEdit:async()=>kvAdmin(),
+  me:async()=>({name:(AUTH.st&&AUTH.st.name)||"",email:(AUTH.st&&AUTH.st.email)||""}),
+  profiles:async ids=>{ ids=(ids||[]).filter(x=>/^[0-9a-f-]{36}$/.test(x)); if(!ids.length) return {}; const j=await api("/v1/profiles",{method:"POST",body:{ids}}); return j.profiles||{}; },
+  search:async q=>{ const j=await api("/v1/directory?q="+kvQ(q||"")); return j.people||[]; } };
+function soloCap(n){ if(!SOLO||!apiTok()) return null; return n==="db"?KVDB:n==="user"?KVUSER:null; }
+
+/* A teacher's own curriculum work (courses, units, maps) follows their account across devices. */
+const ST_SKIP={view:1,prevView:1,portal:1,open:1,unit:1,utab:1,_syncAt:1,_dirty:1,_owner:1};
+const stPick=()=>{ const o={}; Object.keys(S).forEach(k=>{ if(!ST_SKIP[k]) o[k]=S[k]; }); return o; };
+let stT=0, stBusy=false, stAgain=false, stReady=false;
+function soloStateSave(){ if(!SOLO||!apiTok()||!stReady) return; if(!S._dirty){ S._dirty=1; try{ localStorage.setItem(KEY,JSON.stringify(S)); }catch(e){} } clearTimeout(stT); stT=setTimeout(stPush,1500); }
+async function stPush(){ if(stBusy){ stAgain=true; return; } const id=await kvMeId(); if(!id) return; stBusy=true;
+  try{ const j=await api("/v1/kv",{method:"PUT",body:{p:"data/users/"+id+"/tstate",data:stPick()}}); S._dirty=0; S._syncAt=j.updatedAt||""; S._owner=id; try{ localStorage.setItem(KEY,JSON.stringify(S)); }catch(e){} }
+  catch(e){}
+  stBusy=false; if(stAgain){ stAgain=false; stPush(); } }
+async function stPull(){ const id=await kvMeId(); if(!id) return;
+  try{ const j=await api("/v1/kv?p="+kvQ("data/users/"+id+"/tstate"));
+    const mine=!S._owner||S._owner===id;
+    if(j.exists&&j.data&&(!mine||!S._dirty||(j.updatedAt&&j.updatedAt>(S._syncAt||"")))){
+      const keep={}; Object.keys(ST_SKIP).forEach(k=>{ if(k in S) keep[k]=S[k]; });
+      Object.keys(S).forEach(k=>{ if(!ST_SKIP[k]) delete S[k]; }); Object.assign(S,j.data,keep);
+      S._owner=id; S._dirty=0; S._syncAt=j.updatedAt||""; try{ localStorage.setItem(KEY,JSON.stringify(S)); }catch(e){}
+      try{ if(RENDER[S.view]) RENDER[S.view](); renderSide(); }catch(e){} }
+    else if(mine&&(!j.exists||S._dirty)){ stReady=true; S._owner=id; await stPush(); }
+  }catch(e){}
+  stReady=true; }
+if(SOLO&&apiTok()) setTimeout(stPull,300);
 
 RENDER.unit=renderUnit;
 
