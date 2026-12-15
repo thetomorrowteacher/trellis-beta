@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="strict-origin-when-cross-origin"><style>:root{box-sizing:border-box}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style></head><body><meta name="trellis-build" content="20261215.0019">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="strict-origin-when-cross-origin"><style>:root{box-sizing:border-box}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style></head><body><meta name="trellis-build" content="20261215.0035">
 <title>Trellis</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@500;600;700;800&family=Barlow:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
@@ -2331,6 +2331,10 @@ button.smc{cursor:pointer}
 .mx.enrt .uin{min-width:0;height:auto;padding:4px 6px;font-size:13px}
 .mx.enrt select.uin{min-width:64px} .mx.enrt select[data-enr$="|status"]{min-width:118px}
 .mx.enrt .uin.hr{width:80px} .mx.enrt input[type=date].uin{width:140px}
+/* host-only demo accounts */
+.hodemochip{position:fixed;left:14px;bottom:14px;z-index:60;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;font:600 13px/1 inherit;box-shadow:0 4px 14px rgba(0,0,0,.12);cursor:pointer}
+.hodemochip:hover{border-color:var(--b1)}
+.hodemo .pillset{display:flex;flex-wrap:wrap;gap:8px}
 
 </style>
 
@@ -10350,9 +10354,7 @@ RENDER.login=function(){
     '<button type="button" class="pfl-go" data-lgin="1"'+(LG.busy?' disabled':'')+'>'+(LG.busy?'Checking…':'Login')+'</button>'+
     '<div class="pfl-row"><label><input type="checkbox" data-lgkeep="1"'+(LG.keep?' checked':'')+'> Remember me on this device</label><span>Lost your PIN? Ask your school to resend it.</span></div>'+
     '<p class="pfl-msg" role="status">'+esc(LG.msg)+'</p>'+
-    '<div class="pfl-or"><span>or</span></div>'+
-    (acct?'<button type="button" class="pfl-alt" data-lgacct="1">Continue with my Claude account</button>':'')+
-    '<button type="button" class="pfl-alt" data-lgdemo="1">Explore a demo '+esc(R[1].toLowerCase())+' account</button>':'';
+    (acct?'<div class="pfl-or"><span>or</span></div><button type="button" class="pfl-alt" data-lgacct="1">Continue with my Claude account</button>':''):'';
   const solo=!AUTH.db&&R&&R[0]==="educator"&&LG.guest;
   const soloForm=solo?'<button type="button" class="pback" data-lgback="1">‹ All portals</button><div class="prhead"><span class="proi">'+SVGI(PI[R[4]]||PI.star)+'</span><div><div class="plab" style="margin:0">Professional learning</div><p>Start a course now. Your progress, badges and certificates are saved in this browser.</p></div></div>'+
     '<label class="pfl-l" for="lgname">Your name (for your certificates)</label><input class="pfl-in" id="lgname" type="text" autocomplete="name" placeholder="First and last name" value="'+esc(LG.name||"")+'" data-lgf="name">'+
@@ -10361,8 +10363,8 @@ RENDER.login=function(){
    '<div class="pfl-inner"><div class="pfl-logo" aria-hidden="true">'+mark+'</div><div class="pfl-word">TRELLIS<span class="betapill">Beta</span></div><div class="pfl-tag">Curriculum · Professional learning · School life</div>'+
    (D?'<div class="pfl-school"><img src="'+esc(D.logo)+'" alt="'+esc(D.short)+' logo"><span>'+esc(D.name)+'</span></div>':'')+
    '<div class="pfl-card">'+(solo?soloForm:R?form:tiles)+'</div>'+
-   (R?'':'<div class="pfl-demos"><div class="pfl-or"><span>Just exploring?</span></div><div class="pfl-dlist">'+DEMOS.map((d,i)=>'<button type="button" class="pfl-demo" data-authdemo="'+i+'">'+esc(d[0])+'</button>').join('')+'</div><p class="pfl-dnote">Demo accounts use fictional sample data.</p></div>')+
-   '<div class="pfl-sel">'+demoSwitch()+'</div>'+(D?'<p class="pfl-credit">'+esc(demoCredit())+'</p>':'')+
+   /* demo accounts and the demo school switch are for hosts only: they appear after a host signs in (see hodemo.js) */
+   (D?'<p class="pfl-credit">'+esc(demoCredit())+'</p>':'')+
    '<div class="pfl-tt" aria-hidden="true"><img src="'+$("#ttlock").getAttribute("src")+'" alt=""><span class="rule"></span><span class="prod">Prototype</span></div></div></div>';
   if(R){ const f=$(LG.email?"#lgpin":"#lgemail"); if(f) setTimeout(()=>f.focus(),30); }
 };
@@ -10839,7 +10841,7 @@ document.addEventListener("keydown",e=>{ if(!CIN.on||e.metaKey||e.ctrlKey||e.alt
    Supabase `bridge` schema (bridge.releases, bridge.refresh_runs). Trellis reads them through trellis-host /v1/public/status.
    See suite/PROTOTYPE-SUITE.md. */
 const TRELLIS_VERSION="0.9.0";
-const TRELLIS_BUILD="20261215.0019";   /* stamped by build.py: YYYYMMDD.HHMM (UTC) */
+const TRELLIS_BUILD="20261215.0035";   /* stamped by build.py: YYYYMMDD.HHMM (UTC) */
 const THOST="https://hyxiagexyptzvetqjmnj.supabase.co/functions/v1/trellis-host";
 const SU={st:null,first:true,host:null,run:null,arm:0,armT:0,ban:null,cd:0,cdT:0,t0:Date.now(),poll:0};
 const suBuilt=()=>/^\d{8}\.\d{4}$/.test(TRELLIS_BUILD);
@@ -11795,6 +11797,41 @@ document.addEventListener("change",e=>{ const t=e.target, d=t.dataset||{};
 document.addEventListener("input",e=>{ const t=e.target, d=t.dataset||{};
   if(d.enrq){ ENR.q=t.value; clearTimeout(ENR.t); ENR.t=setTimeout(()=>{ RENDER["a-enroll"](); const q=$("#enrq"); if(q){ q.focus(); q.setSelectionRange(q.value.length,q.value.length); } },250); return; }
   if(d.enra&&ENR.add) ENR.add[d.enra]=t.value; });
+
+/* =================== Demo accounts: hosts only ===================
+   The public sign-in page offers no demo accounts and no demo school switch. A master host signs in with email and PIN,
+   then finds "Demo accounts" on the portal page. Opening a demo keeps the host's own sign-in aside (st.back) so
+   "Back to my host account" returns without a new PIN. Demo accounts never load school data: they run on fictional
+   sample data only, because the demo session carries no API sign-in. */
+const hoMaster=()=>!!(SU.host&&SU.host.tier==="master");
+const hoInDemo=()=>!!(AUTH.st&&AUTH.st.mode==="demo"&&AUTH.st.back);
+/* a demo session left over from before this change, or opened without a host, ends here (guest professional learning stays) */
+if(SOLO&&AUTH.st&&AUTH.st.mode==="demo"&&!AUTH.st.solo&&!AUTH.st.back){ authSet(null); try{ localStorage.removeItem("trellis.auth.keep"); }catch(e){} }
+function hoDemoOpen(i){ const d=DEMOS[i]; if(!d||!hoMaster()||!AUTH.st) return; const back=JSON.parse(JSON.stringify(AUTH.st));
+  /* the same token rides along (api:false keeps it unused) so switching does not sign the host out on the server */
+  authSet({mode:"demo",roles:d[1].slice(),name:d[0],back,token:back.token}); S.portal=""; try{ save(); }catch(e){} nav("hub"); setTimeout(()=>location.reload(),60); }
+function hoDemoBack(){ const b=AUTH.st&&AUTH.st.back; if(!b) return; authSet(b); try{ demoSet(""); }catch(e){} nav("hub"); setTimeout(()=>location.reload(),60); }
+function hoDemoCard(){ return '<div class="sect">Demo accounts</div><div class="card hodemo"><p class="note" style="margin:0 0 10px">Only master hosts see this. Step into a demo account to show Trellis to a school. Demo accounts use fictional sample data and never open a school’s real records.</p>'+
+  '<div class="pillset">'+DEMOS.map((d,i)=>'<button type="button" class="btn quiet" data-hodemo="'+i+'">'+esc(d[0])+'</button>').join("")+'</div>'+
+  '<div style="margin-top:12px">'+demoSwitch()+'</div><p class="uhelp" style="margin:6px 0 0">Pick a school first to show the demo in that school’s colours and logo.</p></div>'; }
+const _hubHD=RENDER.hub; RENDER.hub=function(){ _hubHD(); const el=$("#v-hub"); if(!el||!authIn()) return;
+  /* the demo school switch and palette styles belong to hosts and to demos a host opened */
+  if(!hoMaster()&&!hoInDemo()) el.querySelectorAll(".schoolsel,.demosw,.democredit").forEach(x=>x.remove());
+  if(hoInDemo()){ const h=el.querySelector(".hubhead"); if(h&&!el.querySelector("[data-hoback]")) h.insertAdjacentHTML("afterend",'<div class="card hodemo" style="margin-bottom:14px"><p class="note" style="margin:0 0 8px">You’re in a demo account. Your host sign-in is kept aside.</p><button type="button" class="btn primary" data-hoback="1">Back to my host account</button></div>'); }
+  else if(hoMaster()){ el.querySelectorAll(".schoolsel,.demosw").forEach(x=>x.remove());
+    const at=el.querySelector(".nextcta")||el.querySelector(".ttprod"); if(at&&!el.querySelector(".hodemo")) at.insertAdjacentHTML("beforebegin",hoDemoCard()); }
+};
+/* the host check finishes after the page draws: draw the portal page again once it is known */
+const _hoInitHD=hoInit; hoInit=async function(){ await _hoInitHD(); if(S.view==="hub"&&RENDER.hub) RENDER.hub(); };
+/* a small reminder on every page while a host is inside a demo */
+function hoDemoChip(){ let c=$("#hodemochip"); if(!hoInDemo()){ if(c) c.remove(); return; } if(c) return;
+  document.body.insertAdjacentHTML("beforeend",'<button type="button" id="hodemochip" class="hodemochip" data-hoback="1" title="Leave the demo and return to your host account">Demo account · Back to host</button>'); }
+setTimeout(hoDemoChip,0);
+document.addEventListener("click",e=>{ const t=e.target; if(!t.closest) return; let b;
+  if((b=t.closest("[data-hodemo]"))){ e.preventDefault(); hoDemoOpen(+b.dataset.hodemo); return; }
+  if(t.closest("[data-hoback]")){ e.preventDefault(); hoDemoBack(); return; }
+  /* signing out of a demo also ends the host's kept sign-in on the server */
+  if(t.closest("[data-authout]")&&AUTH.st&&AUTH.st.back&&AUTH.st.back.token){ try{ fetch(TAPI+"/v1/logout",{method:"POST",headers:{authorization:"Bearer "+AUTH.st.back.token},keepalive:true}).catch(()=>{}); }catch(x){} setTimeout(()=>location.reload(),80); } },true);
 
 RENDER.unit=renderUnit;
 
