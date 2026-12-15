@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="strict-origin-when-cross-origin"><style>:root{box-sizing:border-box}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style></head><body><meta name="trellis-build" content="20261215.0035">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="strict-origin-when-cross-origin"><style>:root{box-sizing:border-box}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style></head><body><meta name="trellis-build" content="20261215.0227">
 <title>Trellis</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@500;600;700;800&family=Barlow:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
@@ -2335,6 +2335,15 @@ button.smc{cursor:pointer}
 .hodemochip{position:fixed;left:14px;bottom:14px;z-index:60;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;font:600 13px/1 inherit;box-shadow:0 4px 14px rgba(0,0,0,.12);cursor:pointer}
 .hodemochip:hover{border-color:var(--b1)}
 .hodemo .pillset{display:flex;flex-wrap:wrap;gap:8px}
+/* automatic schedule: courses offered and requests */
+.linkbtn{border:0;background:transparent;color:inherit;cursor:pointer;padding:0 2px;font:inherit;line-height:1}
+.linkbtn:hover{color:var(--b1)}
+.mx.asoff .uin{width:100%}
+.mx.asoff td:nth-child(n+4):nth-child(-n+6) .uin{width:72px}
+.asteach{min-width:180px}
+.asteach .chip{margin:2px 2px 2px 0}
+.astpick{margin-top:8px;min-width:220px}
+.astpick .pillset{display:flex;flex-wrap:wrap;gap:6px}
 
 </style>
 
@@ -10841,7 +10850,7 @@ document.addEventListener("keydown",e=>{ if(!CIN.on||e.metaKey||e.ctrlKey||e.alt
    Supabase `bridge` schema (bridge.releases, bridge.refresh_runs). Trellis reads them through trellis-host /v1/public/status.
    See suite/PROTOTYPE-SUITE.md. */
 const TRELLIS_VERSION="0.9.0";
-const TRELLIS_BUILD="20261215.0035";   /* stamped by build.py: YYYYMMDD.HHMM (UTC) */
+const TRELLIS_BUILD="20261215.0227";   /* stamped by build.py: YYYYMMDD.HHMM (UTC) */
 const THOST="https://hyxiagexyptzvetqjmnj.supabase.co/functions/v1/trellis-host";
 const SU={st:null,first:true,host:null,run:null,arm:0,armT:0,ban:null,cd:0,cdT:0,t0:Date.now(),poll:0};
 const suBuilt=()=>/^\d{8}\.\d{4}$/.test(TRELLIS_BUILD);
@@ -11699,7 +11708,7 @@ function schedNorm(d){ d=d&&typeof d==="object"?d:{};
   d.days=Array.isArray(d.days)&&d.days.length?d.days:["Mon","Tue","Wed","Thu","Fri"];
   d.periods=Array.isArray(d.periods)&&d.periods.length?d.periods:[1,2,3,4,5,6,7].map(i=>({id:"p"+i,name:"Period "+i,start:"",end:""}));
   d.terms=Array.isArray(d.terms)&&d.terms.length?d.terms:[{id:"t1",name:"Semester 1",start:"",end:""},{id:"t2",name:"Semester 2",start:"",end:""}];
-  d.rooms=Array.isArray(d.rooms)?d.rooms:[]; return d; }
+  d.rooms=Array.isArray(d.rooms)?d.rooms:[]; d.offers=Array.isArray(d.offers)?d.offers.map(asOffNorm):[]; return d; }
 async function schedLoad(){
   if(SCHD.loaded||SCHD.busy||GB.mode==="loading") return; SCHD.busy=true;
   if(GB.db&&(GB.mode==="db"||GB.mode==="readonly")){ try{ const x=await GB.db.doc(schedPath()).get(); SCHD.d=schedNorm(x.exists?clone(x.data()):null); }catch(e){ SCHD.d=schedNorm(null); SCHD.msg="The schedule couldn’t load just now. Reload to try again."; } }
@@ -11709,7 +11718,7 @@ async function schedLoad(){
 function schedSave(){ clearTimeout(SCHD.t); if(!(GB.db&&GB.mode==="db")) return;
   SCHD.t=setTimeout(async()=>{ try{ await GB.db.doc(schedPath()).set(clone(SCHD.d)); SCHD.msg=""; }catch(e){ SCHD.msg=e&&e.code==="invalid_argument"?"Only administrators change the schedule’s terms, periods and rooms.":"A schedule change didn’t save. It will retry with your next change."; } const s=$("#schst"); if(s) s.textContent=SCHD.msg; },500); }
 const schOf=c=>{ const s=c.sched&&typeof c.sched==="object"?c.sched:(c.sched={}); s.slots=Array.isArray(s.slots)?s.slots:[]; s.term=s.term||""; s.room=s.room||""; return s; };
-const clsTeachers=c=>[c.owner||"me"].concat(Array.isArray(c.teachers)?c.teachers:[]);
+const clsTeachers=c=>c.noTeacher?[]:c.tname?["n:"+c.tname]:[c.owner||"me"].concat(Array.isArray(c.teachers)?c.teachers:[]); /* a built class with no teacher yet, or one named only by name, is not the owner's */
 const roomName=id=>((SCHD.d&&SCHD.d.rooms.find(r=>r.id===id))||{}).name||"";
 /* every clash in one term: a room, a teacher or a student booked twice in the same slot */
 function schedClashes(term){
@@ -11718,7 +11727,7 @@ function schedClashes(term){
   Object.keys(by).forEach(sl=>{ const cs=by[sl]; if(cs.length<2) return;
     for(let i=0;i<cs.length;i++) for(let j=i+1;j<cs.length;j++){ const a=cs[i], b=cs[j], sa=schOf(a), sb=schOf(b);
       if(sa.room&&sa.room===sb.room) out.push({sl,a,b,why:"Both in "+roomName(sa.room)});
-      const t=clsTeachers(a).filter(x=>clsTeachers(b).indexOf(x)>=0); if(t.length) out.push({sl,a,b,why:"Same teacher ("+sdbTName(t[0]==="me"?GB.uid:t[0])+")"});
+      const t=clsTeachers(a).filter(x=>clsTeachers(b).indexOf(x)>=0); if(t.length) out.push({sl,a,b,why:"Same teacher ("+(t[0].indexOf("n:")===0?t[0].slice(2):sdbTName(t[0]==="me"?GB.uid:t[0]))+")"});
       const ks=new Set(a.students.map(skey)), both=b.students.filter(s=>ks.has(skey(s))).length; if(both) out.push({sl,a,b,why:pl(both,"student")+" in both"}); } });
   return {out,by};
 }
@@ -11734,12 +11743,13 @@ RENDER["a-sched"]=function(){
   const D=SCHD.d, tab=SCHD.tab, term=D.terms.some(t=>t.id===SCHD.term)?SCHD.term:D.terms[0].id, cls=gbAll().map(id=>GB.cls[id]).filter(Boolean);
   if(GB.school) sdbNames(cls.map(c=>c.owner||""));
   const C=schedClashes(term), cset=new Set(C.out.map(x=>x.sl)), placed=cls.filter(c=>{ const s=schOf(c); return s.slots.length&&(!s.term||s.term===term); }).length;
-  let h='<p class="lede">The master schedule, entered by hand: terms, days, periods and rooms, then each class’s place in them. Trellis flags any room, teacher or student booked twice.</p>'+
+  let h='<p class="lede">The master schedule: terms, days, periods and rooms, then each class’s place in them. Place classes by hand, or list the courses offered, collect students’ course requests and let Trellis build the schedule. Trellis flags any room, teacher or student booked twice.</p>'+
    '<div class="gtiles">'+tileN(placed,"Classes placed this term")+tileN(cls.length-placed,"Not placed yet",'',cls.length-placed?"warn":"")+tileN(C.out.length,"Clashes",'',C.out.length?"warn":"")+tileN(D.rooms.length,"Rooms")+'</div>'+
-   '<div class="seg" style="margin:12px 0"><button type="button" data-schtab="grid" aria-selected="'+(tab==="grid")+'">Timetable</button><button type="button" data-schtab="cls" aria-selected="'+(tab==="cls")+'">Place classes</button><button type="button" data-schtab="setup" aria-selected="'+(tab==="setup")+'">Terms, periods and rooms</button></div>'+
+   '<div class="seg" style="margin:12px 0"><button type="button" data-schtab="grid" aria-selected="'+(tab==="grid")+'">Timetable</button><button type="button" data-schtab="cls" aria-selected="'+(tab==="cls")+'">Place classes</button><button type="button" data-schtab="setup" aria-selected="'+(tab==="setup")+'">Terms, periods and rooms</button><button type="button" data-schtab="offer" aria-selected="'+(tab==="offer")+'">Courses offered</button><button type="button" data-schtab="req" aria-selected="'+(tab==="req")+'">Course requests</button><button type="button" data-schtab="build" aria-selected="'+(tab==="build")+'">Build automatically</button></div>'+
    '<p class="uhelp" id="schst" role="status">'+esc(SCHD.msg)+'</p>';
   const termSel='<div class="cfield" style="max-width:260px"><label for="schterm">Term</label><select class="uin" id="schterm" data-schterm="1">'+D.terms.map(t=>'<option value="'+t.id+'"'+(t.id===term?' selected':'')+'>'+esc(t.name)+'</option>').join("")+'</select></div>';
-  if(tab==="setup"){
+  if(AS_TAB[tab]) h+=AS_TAB[tab](D,term,termSel,cls);
+  else if(tab==="setup"){
     const list=(k,label,cols)=>'<div class="sect">'+label+'</div><div class="tscroll"><table class="mx"><thead><tr>'+cols.map(c=>'<th>'+c[1]+'</th>').join("")+'<th></th></tr></thead><tbody>'+
       D[k].map((x,i)=>'<tr>'+cols.map(c=>'<td><input class="uin" style="min-width:0;padding:4px 6px" '+(c[2]?'type="'+c[2]+'" ':'')+'data-schf="'+k+'|'+i+'|'+c[0]+'" aria-label="'+c[1]+'" value="'+esc(x[c[0]]||"")+'"></td>').join("")+'<td><button class="mini" type="button" data-schrm="'+k+'|'+i+'"'+(D[k].length<2&&k!=="rooms"?' disabled':'')+'>Remove</button></td></tr>').join("")+'</tbody></table></div>'+
       '<button class="btn quiet" type="button" data-schaddrow="'+k+'">Add '+label.toLowerCase().replace(/s$/,"")+'</button>';
@@ -11832,6 +11842,219 @@ document.addEventListener("click",e=>{ const t=e.target; if(!t.closest) return; 
   if(t.closest("[data-hoback]")){ e.preventDefault(); hoDemoBack(); return; }
   /* signing out of a demo also ends the host's kept sign-in on the server */
   if(t.closest("[data-authout]")&&AUTH.st&&AUTH.st.back&&AUTH.st.back.token){ try{ fetch(TAPI+"/v1/logout",{method:"POST",headers:{authorization:"Bearer "+AUTH.st.back.token},keepalive:true}).catch(()=>{}); }catch(x){} setTimeout(()=>location.reload(),80); } },true);
+
+/* =================== Automatic master schedule: courses offered, course requests and the builder ===================
+   Courses offered live in the schedule document (school/setup/schedule → offers): name, grade, term, periods a week,
+   seats per section, how many sections (0 = as many as requests need) and who can teach it.
+   Each student's course requests live on their profile (school/students/<key> → req: [offer ids]).
+   The builder places sections into periods and rooms, then students into sections, around every class already placed.
+   Nothing changes until an administrator presses "Create these classes"; each build can be undone while its classes
+   have no assignments yet. */
+function asOffNorm(o){ o=o&&typeof o==="object"?o:{}; o.id=o.id||gid("o"); o.name=String(o.name||""); o.grade=String(o.grade||""); o.dept=String(o.dept||""); o.term=String(o.term||"");
+  o.meets=Math.max(1,Math.min(14,+o.meets||5)); o.seats=Math.max(1,Math.min(200,+o.seats||24)); o.sections=Math.max(0,Math.min(40,+o.sections||0));
+  o.teachers=Array.isArray(o.teachers)?o.teachers.filter(t=>t&&(t.id||t.name)).map(t=>({id:String(t.id||""),name:String(t.name||"")})):[]; o.room=String(o.room||""); return o; }
+const asTKey=t=>t.id||("n:"+t.name);
+
+/* ---------- the builder: pure, so it can be tested on its own ---------- */
+/* AS-BUILD-START */
+function asBuild(I){
+  const days=I.days, per=I.periods, rooms=(I.rooms||[]).filter(r=>r&&r.id), offers=I.offers.filter(o=>o&&o.id), O={}; offers.forEach(o=>{ O[o.id]=o; });
+  let seed=(I.seed>>>0)||1; const rnd=()=>{ seed=(seed+0x6D2B79F5)>>>0; let t=seed; t=Math.imul(t^t>>>15,t|1); t^=t+Math.imul(t^t>>>7,t|61); return ((t^t>>>14)>>>0)/4294967296; };
+  const nd=days.length, pats={};
+  const patsFor=m=>{ m=Math.max(1,Math.min(nd,m)); if(pats[m]) return pats[m]; const subs=[], seen={};
+    for(let o=0;o<nd;o++){ const ix=[...new Set(Array.from({length:m},(_,i)=>(o+Math.round(i*nd/m))%nd))].sort((a,b)=>a-b); if(ix.length!==m) continue; const k=ix.join(","); if(seen[k]) continue; seen[k]=1; subs.push(ix); }
+    const out=[]; per.forEach(p=>subs.forEach(ix=>out.push(ix.map(i=>days[i]+"|"+p.id)))); return (pats[m]=out); };
+  /* who wants what */
+  const reqs={}, dem={}; I.students.forEach(s=>{ const r=[...new Set((s.req||[]).filter(id=>O[id]))]; reqs[s.k]=r; r.forEach(id=>{ dem[id]=(dem[id]||0)+1; }); });
+  const C={}; I.students.forEach(s=>{ const r=reqs[s.k]; for(let i=0;i<r.length;i++) for(let j=0;j<r.length;j++) if(i!==j){ const a=r[i], b=r[j]; (C[a]||(C[a]={}))[b]=((C[a]||{})[b]||0)+1; } });
+  const maxCap=rooms.reduce((m,r)=>Math.max(m,+r.cap||0),0), nSec={}; offers.forEach(o=>{ const d=dem[o.id]||0, eff=maxCap&&rooms.every(r=>+r.cap)?Math.min(o.seats,maxCap):o.seats; nSec[o.id]=o.sections>0?o.sections:(d?Math.ceil(d/eff):0); });
+  /* what is already fixed: classes placed by hand or in an earlier build */
+  const fixT={}, fixR={}, fixS={};
+  (I.fixed||[]).forEach(f=>{ (f.slots||[]).forEach(sl=>{ (f.teachers||[]).forEach(t=>{ (fixT[t]||(fixT[t]=new Set())).add(sl); }); if(f.room) (fixR[f.room]||(fixR[f.room]=new Set())).add(sl); (f.students||[]).forEach(k=>{ (fixS[k]||(fixS[k]=new Set())).add(sl); }); }); });
+  const busyReq={}; Object.keys(fixS).forEach(k=>{ (reqs[k]||[]).forEach(o=>{ const m=busyReq[o]||(busyReq[o]={}); fixS[k].forEach(sl=>{ m[sl]=(m[sl]||0)+1; }); }); });
+  function master(){
+    const tB={}, rB={}, load={}, use={}, placed=[], unplaced=[];
+    Object.keys(fixT).forEach(t=>{ tB[t]=new Set(fixT[t]); }); Object.keys(fixR).forEach(r=>{ rB[r]=new Set(fixR[r]); });
+    const list=[]; offers.forEach(o=>{ for(let n=0;n<nSec[o.id];n++) list.push({o,n}); });
+    const deg=o=>Object.values(C[o.id]||{}).reduce((a,b)=>a+b,0)/Math.max(1,nSec[o.id]);
+    list.forEach(x=>{ x.k=nSec[x.o.id]*1000-deg(x.o)-(x.o.teachers.length?0:0)+rnd()*5; }); list.sort((a,b)=>a.k-b.k);
+    list.forEach(({o,n})=>{ let best=null;
+      patsFor(o.meets).forEach(P=>{
+        let t=""; if(o.teachers.length){ const ok=o.teachers.map(t=>t.id||("n:"+t.name)).filter(k=>!P.some(sl=>tB[k]&&tB[k].has(sl))); if(!ok.length) return; ok.sort((a,b)=>(load[a]||0)-(load[b]||0)||rnd()-.5); t=ok[0]; }
+        let room="", pen=0; if(rooms.length){ const free=rooms.filter(r=>!P.some(sl=>rB[r.id]&&rB[r.id].has(sl)));
+          const pref=free.find(r=>r.id===o.room), fit=free.filter(r=>!(+r.cap)||+r.cap>=o.seats).sort((a,b)=>(+a.cap||999)-(+b.cap||999)), big=free.slice().sort((a,b)=>(+b.cap||999)-(+a.cap||999));
+          const r=pref||fit[0]||big[0]; if(r){ room=r.id; if(+r.cap&&+r.cap<o.seats) pen+=1; } else pen+=2; }
+        let cost=pen; const Ps=new Set(P);
+        placed.forEach(s=>{ if(!s.slots.some(sl=>Ps.has(sl))) return; if(s.off===o.id) cost+=.5*(dem[o.id]||0)/Math.max(1,nSec[o.id]); else cost+=((C[o.id]||{})[s.off]||0)/Math.max(1,nSec[s.off]); });
+        const br=busyReq[o.id]; if(br) P.forEach(sl=>{ cost+=(br[sl]||0)/Math.max(1,nSec[o.id]); });
+        P.forEach(sl=>{ cost+=.02*(use[sl]||0); }); cost+=rnd()*.01;
+        if(!best||cost<best.cost) best={cost,P,t,room}; });
+      if(!best){ unplaced.push({off:o.id,n,why:o.teachers.length?"Its teachers have no free periods left that fit "+o.meets+" a week.":"No times fit."}); return; }
+      const cap=(()=>{ const r=rooms.find(x=>x.id===best.room); return r&&+r.cap?Math.min(o.seats,+r.cap):o.seats; })();
+      placed.push({off:o.id,n,teacher:best.t,slots:best.P,room:best.room,cap,students:[]});
+      best.P.forEach(sl=>{ use[sl]=(use[sl]||0)+1; if(best.t) (tB[best.t]||(tB[best.t]=new Set())).add(sl); if(best.room) (rB[best.room]||(rB[best.room]=new Set())).add(sl); });
+      if(best.t) load[best.t]=(load[best.t]||0)+1; });
+    return {placed,unplaced};
+  }
+  function loadStudents(placed){
+    const by={}; placed.forEach(s=>{ (by[s.off]||(by[s.off]=[])).push(s); s.students=[]; });
+    const order=I.students.map(s=>({k:s.k,d:(reqs[s.k]||[]).reduce((a,o)=>a+1/Math.max(1,(by[o]||[]).length),0)+rnd()*.3})).sort((a,b)=>b.d-a.d);
+    const unmet=[]; let met=0;
+    order.forEach(({k})=>{ const r=(reqs[k]||[]).slice().sort((a,b)=>(by[a]||[]).length-(by[b]||[]).length); if(!r.length) return;
+      let best={n:-1,pick:[]}, nodes=0; const fx=fixS[k]||new Set();
+      (function go(i,taken,pick,n){ if(++nodes>600||best.n===r.length) return; if(n+(r.length-i)<=best.n) return;
+        if(i===r.length){ if(n>best.n) best={n,pick:pick.slice()}; return; }
+        const opts=(by[r[i]]||[]).filter(s=>s.students.length<s.cap&&!s.slots.some(sl=>taken.has(sl)||fx.has(sl))).sort((a,b)=>a.students.length/a.cap-b.students.length/b.cap);
+        opts.forEach(s=>{ const nt=new Set(taken); s.slots.forEach(sl=>nt.add(sl)); pick.push(s); go(i+1,nt,pick,n+1); pick.pop(); });
+        pick.push(null); go(i+1,taken,pick,n); pick.pop(); })(0,new Set(),[],0);
+      r.forEach((o,i)=>{ const s=best.pick[i]; if(s){ s.students.push(k); met++; return; }
+        const ss=by[o]||[]; unmet.push({k,off:o,why:!ss.length?"No section of this course could be placed.":ss.every(x=>x.students.length>=x.cap)?"Every section is full.":"Every open section clashes with the student’s other courses."}); }); });
+    return {met,unmet};
+  }
+  const total=Object.values(reqs).reduce((a,r)=>a+r.length,0), t0=Date.now(), budget=I.ms||1200, tries=I.tries||40; let best=null, n=0;
+  do{ const M=master(), L=loadStudents(M.placed), noRoom=M.placed.filter(s=>rooms.length&&!s.room).length;
+    const score=L.met*100-M.unplaced.length*30-noRoom; n++;
+    if(!best||score>best.score) best={score,sections:M.placed.map(s=>Object.assign({},s,{students:s.students.slice()})),unplaced:M.unplaced,unmet:L.unmet,met:L.met};
+  }while(n<tries&&Date.now()-t0<budget&&best.met<total);
+  return Object.assign(best,{total,tries:n,demand:dem,nSec});
+}
+/* AS-BUILD-END */
+
+/* ---------- screens ---------- */
+const plc=n=>n+(n===1?" class":" classes");
+const AS={q:"",res:[],t:0,addFor:"",grade:"",bulk:{off:"",grade:""},msg:"",draft:null,busy:false,seed:1};
+const asStudents=()=>enrRows().filter(r=>r.st==="enrolled"||r.st==="accepted");
+const asReq=k=>{ const p=GB.prof[k]; return p&&Array.isArray(p.req)?p.req:[]; };
+function asSetReq(k,list){ const p=enrProf(k); p.req=[...new Set(list)]; enrSave(k); }
+function asKnownTeachers(cls){ const m={}; if(GB.school) cls.forEach(c=>{ const o=c.owner||""; if(o) m[o]={id:o,name:sdbTName(o)}; });
+  (SCHD.d.offers||[]).forEach(o=>o.teachers.forEach(t=>{ m[asTKey(t)]=t; })); return Object.values(m); }
+const asTName=t=>t.id?(t.id===GB.uid?"You":SDB.names[t.id]||t.name||"A teacher"):t.name;
+const AS_TAB={};
+AS_TAB.offer=function(D,term,termSel,cls){
+  const dem={}; asStudents().forEach(r=>asReq(r.k).forEach(id=>{ dem[id]=(dem[id]||0)+1; })); if(GB.school) sdbNames(D.offers.flatMap(o=>o.teachers.map(t=>t.id)).filter(Boolean));
+  const known=asKnownTeachers(cls), sel='style="min-width:0;padding:4px 6px"';
+  let h='<p class="note" style="margin:0 0 10px">Every course the school offers this year. Trellis makes as many sections as the requests need, unless you set a number. A course with teachers listed is only placed when one of them is free.</p>';
+  if(!D.offers.length) h+='<div class="card"><p class="note" style="margin:0">No courses yet. Add the courses the school offers, then collect course requests.</p></div>';
+  else h+='<div class="tscroll"><table class="mx asoff"><thead><tr><th>Course</th><th>Grade</th><th>Term</th><th>Periods a week</th><th>Seats per section</th><th>Sections</th><th>Teachers</th><th>Requests</th><th></th></tr></thead><tbody>'+
+    D.offers.map(o=>{ const n=dem[o.id]||0, auto=n?Math.ceil(n/o.seats):0;
+      return '<tr><td><input class="uin" '+sel+' data-asof="'+o.id+'|name" aria-label="Course name" value="'+esc(o.name)+'" placeholder="Course name"></td>'+
+       '<td><select class="uin" '+sel+' data-asof="'+o.id+'|grade" aria-label="Grade"><option value="">Any</option>'+GRADES.map(g=>'<option'+(o.grade===g?' selected':'')+'>'+g+'</option>').join("")+'</select></td>'+
+       '<td><select class="uin" '+sel+' data-asof="'+o.id+'|term" aria-label="Term"><option value="">Every term</option>'+D.terms.map(t=>'<option value="'+t.id+'"'+(o.term===t.id?' selected':'')+'>'+esc(t.name)+'</option>').join("")+'</select></td>'+
+       '<td><input class="uin" '+sel+' type="number" min="1" max="'+(D.days.length)+'" data-asof="'+o.id+'|meets" aria-label="Periods a week" value="'+o.meets+'"></td>'+
+       '<td><input class="uin" '+sel+' type="number" min="1" data-asof="'+o.id+'|seats" aria-label="Seats per section" value="'+o.seats+'"></td>'+
+       '<td><input class="uin" '+sel+' type="number" min="0" data-asof="'+o.id+'|sections" aria-label="Sections, 0 for automatic" value="'+(o.sections||"")+'" placeholder="Auto: '+auto+'"></td>'+
+       '<td class="asteach">'+o.teachers.map((t,i)=>'<span class="chip">'+esc(asTName(t))+' <button type="button" class="linkbtn" data-astrm="'+o.id+'|'+i+'" aria-label="Remove '+esc(asTName(t))+'">×</button></span>').join(" ")+
+         ' <button type="button" class="mini" data-asaddt="'+o.id+'" aria-expanded="'+(AS.addFor===o.id)+'">Add</button>'+(AS.addFor===o.id?asTPick(o,known):'')+'</td>'+
+       '<td>'+n+'</td><td><button class="mini" type="button" data-asrmo="'+o.id+'">Remove</button></td></tr>'; }).join("")+'</tbody></table></div>';
+  return h+'<div class="nextcta" style="margin:10px 0"><button class="btn primary" type="button" data-asaddo="1">Add a course</button>'+(cls.length?'<button class="btn quiet" type="button" data-asfromcls="1">Add the courses your classes already use</button>':'')+'</div>';
+};
+function asTPick(o,known){ const have=new Set(o.teachers.map(asTKey)), opts=known.filter(t=>!have.has(asTKey(t)));
+  return '<div class="astpick">'+(opts.length?'<div class="pillset">'+opts.map(t=>'<button type="button" class="pchip" data-asaddk="'+o.id+'|'+esc(asTKey(t))+'">'+esc(asTName(t))+'</button>').join("")+'</div>':'')+
+   '<input class="uin" id="asq" data-asq="'+o.id+'" autocomplete="off" placeholder="'+(GB.school?"Find a teacher by name or email":"Teacher’s name, then Enter")+'" value="'+esc(AS.q)+'" style="margin-top:6px">'+
+   '<div id="asres">'+asResHTML(o)+'</div></div>'; }
+function asResHTML(o){ if(!GB.school||!AS.q.trim()) return ""; const have=new Set(o.teachers.map(asTKey)), xs=AS.res.filter(p=>!have.has(p.id));
+  return xs.length?xs.slice(0,6).map(p=>'<button type="button" class="pchip" data-asaddp="'+o.id+'|'+p.id+'" data-asname="'+esc(p.name||p.email||"")+'">'+esc(p.name||p.email)+'</button>').join(""):'<p class="uhelp">No one at your school matches “'+esc(AS.q.trim())+'”.</p>'; }
+AS_TAB.req=function(D){
+  const offs=D.offers.filter(o=>o.name), on={}; offs.forEach(o=>{ on[o.id]=o; }); const rows=asStudents().filter(r=>!AS.grade||r.grade===AS.grade), sel='style="min-width:0;padding:4px 6px"';
+  if(!offs.length) return '<div class="card"><p class="note" style="margin:0">Add the courses the school offers first, under Courses offered. Then each student’s requests go here.</p></div>';
+  const total=asStudents().reduce((a,r)=>a+asReq(r.k).filter(id=>on[id]).length,0), none=asStudents().filter(r=>!asReq(r.k).some(id=>on[id])).length;
+  let h='<p class="note" style="margin:0 0 10px">'+pl(total,"request")+' from '+pl(asStudents().length,"student")+' who are enrolled or accepted'+(none?', '+none+' with none yet':'')+'. Add a course for a whole grade at once, one student at a time, or from a CSV with a student ID or email and a course name on each row.</p>'+
+   '<div class="card"><div class="numrow" style="align-items:end;flex-wrap:wrap;gap:8px"><div class="cfield" style="max-width:260px"><label for="asbo">Course</label><select class="uin" id="asbo" data-asbulk="off"><option value="">Choose a course</option>'+offs.map(o=>'<option value="'+o.id+'"'+(AS.bulk.off===o.id?' selected':'')+'>'+esc(o.name)+'</option>').join("")+'</select></div>'+
+   '<div class="cfield" style="max-width:160px"><label for="asbg">For grade</label><select class="uin" id="asbg" data-asbulk="grade"><option value="">Choose</option>'+GRADES.map(g=>'<option'+(AS.bulk.grade===g?' selected':'')+'>'+g+'</option>').join("")+'</select></div>'+
+   '<button class="btn" type="button" data-asbulkgo="1">Add for every student in the grade</button></div></div>'+
+   '<div class="nextcta" style="margin:10px 0"><div class="cfield" style="max-width:160px"><label for="asgf">Show grade</label><select class="uin" id="asgf" data-asgf="1"><option value="">All</option>'+GRADES.map(g=>'<option'+(AS.grade===g?' selected':'')+'>'+g+'</option>').join("")+'</select></div>'+
+   '<label class="btn quiet">Add requests from a CSV<input type="file" accept=".csv,text/csv" data-asup="1" hidden></label><button class="btn quiet" type="button" data-ascsv="1">Download requests (CSV)</button></div><p class="uhelp" id="asst" role="status">'+esc(AS.msg)+'</p>';
+  h+=rows.length?'<div class="tscroll"><table class="mx"><thead><tr><th>Student</th><th>Grade</th><th>Requests</th><th>Add</th></tr></thead><tbody>'+rows.map(r=>{ const q=asReq(r.k).filter(id=>on[id]);
+    return '<tr><td><b>'+esc((r.first+" "+r.last).trim())+'</b>'+(r.sid?'<br><small>'+esc(r.sid)+'</small>':'')+'</td><td>'+esc(r.grade||"")+'</td><td>'+(q.length?q.map(id=>'<span class="chip">'+esc(on[id].name)+' <button type="button" class="linkbtn" data-asrq="'+esc(r.k)+'|'+id+'" aria-label="Remove '+esc(on[id].name)+'">×</button></span>').join(" "):'<span class="note">None yet</span>')+'</td>'+
+     '<td><select class="uin" '+sel+' data-asaq="'+esc(r.k)+'" aria-label="Add a course request"><option value="">Add a course…</option>'+offs.filter(o=>q.indexOf(o.id)<0&&(!o.grade||!r.grade||o.grade===r.grade)).map(o=>'<option value="'+o.id+'">'+esc(o.name)+'</option>').join("")+'</select></td></tr>'; }).join("")+'</tbody></table></div>'
+   :'<div class="card"><p class="note" style="margin:0">No enrolled or accepted students'+(AS.grade?' in grade '+esc(AS.grade):'')+'. Students come from the Enrollment register.</p></div>';
+  return h;
+};
+function asImport(txt){ const offs=SCHD.d.offers, byName={}; offs.forEach(o=>{ byName[o.name.trim().toLowerCase()]=o.id; });
+  const rows=csvObjs(txt).map(o=>{ const g={}; Object.keys(o).forEach(h=>{ g[h.toLowerCase().replace(/[^a-z]/g,"")]=o[h]; }); return g; }), stu={}; asStudents().forEach(r=>{ if(r.sid) stu["id:"+r.sid.toLowerCase()]=r.k; if(r.email) stu["em:"+r.email.toLowerCase()]=r.k; });
+  let add=0, noStu=0; const miss=new Set(), upd={};
+  rows.forEach(g=>{ const sid=String(g.studentid||g.sid||g.id||g.studentnumber||"").trim().toLowerCase(), em=String(g.email||g.studentemail||"").trim().toLowerCase(), k=stu["id:"+sid]||stu["em:"+em];
+    if(!k){ noStu++; return; } String(g.course||g.courses||g.coursename||g.request||g.requests||"").split(/[;|]/).map(x=>x.trim()).filter(Boolean).forEach(nm=>{ const id=byName[nm.toLowerCase()]; if(!id){ miss.add(nm); return; }
+      const l=upd[k]||(upd[k]=asReq(k).slice()); if(l.indexOf(id)<0){ l.push(id); add++; } }); });
+  Object.keys(upd).forEach(k=>asSetReq(k,upd[k]));
+  AS.msg=pl(add,"request")+" added"+(noStu?", "+pl(noStu,"row")+" skipped (no enrolled student with that ID or email)":"")+(miss.size?". Not offered: "+[...miss].slice(0,5).join(", ")+(miss.size>5?" and "+(miss.size-5)+" more":"")+" (add them under Courses offered first)":"")+"."; RENDER["a-sched"](); }
+AS_TAB.build=function(D,term,termSel,cls){
+  const offs=D.offers.filter(o=>o.name&&(!o.term||o.term===term)), on={}; offs.forEach(o=>{ on[o.id]=o; });
+  const nreq=asStudents().reduce((a,r)=>a+asReq(r.k).filter(id=>on[id]).length,0), gen=(D.gens||[]).filter(g=>g.term===term).slice(-1)[0], made=gen?cls.filter(c=>c.gen===gen.id):[];
+  let h=termSel+'<p class="note" style="margin:4px 0 10px">Trellis places each course’s sections into periods and rooms, keeping teachers free and courses that the same students asked for apart, then fills the sections with the students who asked for them. Classes already placed this term stay where they are. Nothing changes until you press Create these classes.</p>';
+  if(!offs.length||!nreq) return h+'<div class="card"><p class="note" style="margin:0">'+(!offs.length?'No courses are offered for this term yet. Add them under Courses offered.':'No course requests for this term’s courses yet. Add them under Course requests.')+'</p></div>';
+  h+='<div class="nextcta" style="margin:0 0 10px"><button class="btn primary" type="button" data-asbuild="1"'+(AS.busy?' disabled':'')+'>'+(AS.busy?'Building…':AS.draft&&AS.draft.term===term?'Build again':'Build the schedule')+'</button>'+
+    (AS.draft&&AS.draft.term===term&&!AS.draft.applied?'<button class="btn" type="button" data-asapply="1">Create these classes</button><button class="btn quiet" type="button" data-asdiscard="1">Discard</button>':'')+
+    (made.length?'<button class="btn quiet" type="button" data-asundo="'+gen.id+'">Remove the '+plc(made.length)+' the last build created</button>':'')+'</div><p class="uhelp" id="asst" role="status">'+esc(AS.msg)+'</p>';
+  const R=AS.draft&&AS.draft.term===term?AS.draft.r:null; if(!R) return h;
+  const ER={}; enrRows().forEach(r=>{ ER[r.k]=r; }); const nm=k=>{ const r=ER[k]; return r?(r.first+" "+r.last).trim():k; }, full=new Set(); const per={};
+  R.sections.forEach(s=>s.students.forEach(k=>{ per[k]=(per[k]||0)+1; })); const ask={}; asStudents().forEach(r=>{ ask[r.k]=asReq(r.k).filter(id=>on[id]).length; });
+  Object.keys(ask).forEach(k=>{ if(ask[k]&&(per[k]||0)>=ask[k]) full.add(k); });
+  const pct=R.total?Math.round(R.met/R.total*100):0, tname=t=>{ if(!t) return "No teacher set"; const o=offs.flatMap(x=>x.teachers).find(x=>asTKey(x)===t); return o?asTName(o):t.replace(/^n:/,""); };
+  h+='<div class="gtiles">'+tileN(pct,"% of requests met",'',pct<100?"warn":"")+tileN(R.sections.length,"Sections placed")+tileN(full.size,"Students with every request")+tileN(R.unmet.length,"Requests not met",'',R.unmet.length?"warn":"")+'</div>';
+  if(R.unplaced.length) h+='<div class="card" style="border-left:3px solid var(--b1)"><div class="ulabel">'+pl(R.unplaced.length,"section")+' couldn’t be placed</div><ul class="note" style="margin:6px 0 0 18px;padding:0">'+R.unplaced.map(u=>'<li>'+esc((on[u.off]||{}).name||"")+' (section '+(u.n+1)+'). '+esc(u.why)+'</li>').join("")+'</ul></div>';
+  h+='<div class="sect">Sections</div><div class="tscroll"><table class="mx"><thead><tr><th>Course</th><th>Teacher</th><th>Meets</th><th>Room</th><th>Students</th></tr></thead><tbody>'+R.sections.map(s=>{ const o=on[s.off]||{name:""}, many=(R.nSec[s.off]||1)>1;
+    return '<tr><td><b>'+esc(o.name)+'</b>'+(many?' <small>Section '+(s.n+1)+'</small>':'')+'</td><td>'+esc(tname(s.teacher))+'</td><td>'+esc(s.slots.map(slotLab).join(", "))+'</td><td>'+esc(roomName(s.room)||"No room")+'</td><td>'+s.students.length+' of '+s.cap+'</td></tr>'; }).join("")+'</tbody></table></div>';
+  if(R.unmet.length) h+='<div class="sect">Requests not met</div><div class="tscroll"><table class="mx"><thead><tr><th>Student</th><th>Course</th><th>Why</th></tr></thead><tbody>'+R.unmet.slice(0,60).map(u=>'<tr><td>'+esc(nm(u.k))+'</td><td>'+esc((on[u.off]||{}).name||"")+'</td><td>'+esc(u.why)+'</td></tr>').join("")+'</tbody></table></div>'+(R.unmet.length>60?'<p class="note">And '+(R.unmet.length-60)+' more.</p>':'')+
+    '<p class="note">To meet more requests: add a section or a teacher to a full or clashing course, add periods or rooms, or build again for a different arrangement.</p>';
+  h+='<div class="sect">Timetable preview</div>'+schedGrid(R.sections.map((s,i)=>({id:"",name:(on[s.off]||{}).name+((R.nSec[s.off]||1)>1?" · S"+(s.n+1):""),owner:"",sched:{term,room:s.room,slots:s.slots},students:[]})),term,null,false).replace(/ data-gbopen=""/g,"");
+  return h;
+};
+/* every class already placed this term is fixed: its teachers, room and students are busy at its times */
+function asRun(term){ const D=SCHD.d, offs=D.offers.filter(o=>o.name&&(!o.term||o.term===term)), ids=new Set(offs.map(o=>o.id));
+  const fixed=gbAll().map(id=>GB.cls[id]).filter(c=>c&&schOf(c).slots.length&&(!schOf(c).term||schOf(c).term===term)).map(c=>({slots:schOf(c).slots,teachers:clsTeachers(c).map(t=>t==="me"?GB.uid:t),room:schOf(c).room,students:c.students.map(skey)}));
+  const students=asStudents().map(r=>({k:r.k,req:asReq(r.k).filter(id=>ids.has(id))})).filter(s=>s.req.length);
+  AS.seed=(AS.seed*7919+13)%2147483647||1;
+  return asBuild({days:D.days,periods:D.periods,rooms:D.rooms,offers:offs,students,fixed,seed:AS.seed,ms:1500}); }
+function asApply(){ const dr=AS.draft; if(!dr||dr.applied) return; const D=SCHD.d, R=dr.r, on={}, ER={}; D.offers.forEach(o=>{ on[o.id]=o; }); enrRows().forEach(r=>{ ER[r.k]=r; }); const g={id:gid("g"),term:dr.term,at:Date.now(),n:0};
+  R.sections.forEach(s=>{ const o=on[s.off]; if(!o) return; const many=(R.nSec[s.off]||1)>1, t=o.teachers.find(x=>asTKey(x)===s.teacher);
+    const c=normCls({id:gid("k"),name:o.name+(many?" · Section "+(s.n+1):""),grade:o.grade,dept:o.dept,course:"",method:"decay",created:Date.now(),updated:Date.now(),asg:[],
+      students:s.students.map(k=>{ const p=GB.prof[k]||{}, r=ER[k]||{}; return {id:gid("s"),first:p.first||r.first||"",last:p.last||r.last||"",sid:p.sid||r.sid||"",email:p.email||r.email||""}; }),
+      sched:{term:dr.term,room:s.room,slots:s.slots.slice()},offer:o.id,gen:g.id});
+    if(t&&!t.id) c.tname=t.name; if(!t) c.noTeacher=true;
+    if(GB.school){ c.owner=t&&t.id?t.id:GB.uid; c.teachers=[]; }
+    GB.cls[c.id]=c; GB.work[c.id]={};
+    if(GB.school&&c.owner!==GB.uid){ GB.sch=GB.sch||[]; GB.sch.push(c.id); } else GB.order.unshift(c.id);
+    saveCls(c.id); g.n++; });
+  if(!GB.school) saveIdx();
+  D.gens=(Array.isArray(D.gens)?D.gens:[]).concat([g]).slice(-10); schedSave();
+  dr.applied=true; AS.msg=plc(g.n)+" created and placed in the timetable. Teachers see them in their Classes now."; AS.draft=null; RENDER["a-sched"](); }
+function asUndo(gid_){ const cls=gbAll().map(id=>GB.cls[id]).filter(c=>c&&c.gen===gid_); let rm=0, kept=0;
+  cls.forEach(c=>{ if(c.asg.length){ kept++; return; } gbDelDoc("cls",c.id); delete GB.cls[c.id]; delete GB.work[c.id]; GB.order=GB.order.filter(x=>x!==c.id); if(GB.sch) GB.sch=GB.sch.filter(x=>x!==c.id); rm++; });
+  if(!GB.school) saveIdx(); const D=SCHD.d; if(!kept){ D.gens=(D.gens||[]).filter(g=>g.id!==gid_); schedSave(); }
+  AS.msg=plc(rm)+" removed"+(kept?". "+plc(kept)+" kept because teachers have added assignments":"")+"."; RENDER["a-sched"](); }
+
+document.addEventListener("click",e=>{ const t=e.target.closest&&e.target.closest("[data-asaddo],[data-asrmo],[data-asaddt],[data-astrm],[data-asaddk],[data-asaddp],[data-asfromcls],[data-asrq],[data-asbulkgo],[data-ascsv],[data-asbuild],[data-asapply],[data-asdiscard],[data-asundo]"); if(!t||!SCHD.d) return; const d=t.dataset, D=SCHD.d;
+  const off=id=>D.offers.find(o=>o.id===id);
+  if(d.asaddo){ D.offers.push(asOffNorm({name:"",grade:"",term:"",meets:Math.min(5,D.days.length),seats:24})); schedSave(); RENDER["a-sched"](); const xs=document.querySelectorAll('[data-asof$="|name"]'); if(xs.length) xs[xs.length-1].focus(); return; }
+  if(d.asrmo){ D.offers=D.offers.filter(o=>o.id!==d.asrmo); schedSave(); return RENDER["a-sched"](); }
+  if(d.asaddt){ AS.addFor=AS.addFor===d.asaddt?"":d.asaddt; AS.q=""; AS.res=[]; RENDER["a-sched"](); const q=$("#asq"); if(q) q.focus(); return; }
+  if(d.astrm){ const [id,i]=d.astrm.split("|"), o=off(id); if(o){ o.teachers.splice(+i,1); schedSave(); } return RENDER["a-sched"](); }
+  if(d.asaddk){ const i=d.asaddk.indexOf("|"), o=off(d.asaddk.slice(0,i)), k=d.asaddk.slice(i+1), tt=asKnownTeachers(gbAll().map(x=>GB.cls[x]).filter(Boolean)).find(x=>asTKey(x)===k); if(o&&tt){ o.teachers.push({id:tt.id,name:tt.name}); schedSave(); } return RENDER["a-sched"](); }
+  if(d.asaddp){ const [id,pid]=d.asaddp.split("|"), o=off(id); if(o&&!o.teachers.some(x=>x.id===pid)){ o.teachers.push({id:pid,name:d.asname||""}); SDB.names[pid]=d.asname||SDB.names[pid]; schedSave(); } AS.q=""; AS.res=[]; return RENDER["a-sched"](); }
+  if(d.asfromcls){ const have=new Set(D.offers.map(o=>o.name.trim().toLowerCase())); let n=0; const by={};
+    gbAll().map(x=>GB.cls[x]).filter(Boolean).forEach(c=>{ const base=c.name.replace(/\s*[·\-–]\s*(section|sec|s)\s*\d+$/i,"").trim(); if(!base) return; const b=by[base.toLowerCase()]||(by[base.toLowerCase()]={name:base,grade:c.grade||"",dept:c.dept||"",t:[]}); const o=c.owner||""; if(GB.school&&o&&!b.t.some(x=>x.id===o)) b.t.push({id:o,name:sdbTName(o)}); });
+    Object.values(by).forEach(b=>{ if(have.has(b.name.toLowerCase())) return; D.offers.push(asOffNorm({name:b.name,grade:b.grade,dept:b.dept,meets:Math.min(5,D.days.length),seats:24,teachers:b.t})); n++; });
+    schedSave(); AS.msg=""; RENDER["a-sched"](); return; }
+  if(d.asrq){ const i=d.asrq.lastIndexOf("|"), k=d.asrq.slice(0,i), id=d.asrq.slice(i+1); asSetReq(k,asReq(k).filter(x=>x!==id)); return RENDER["a-sched"](); }
+  if(d.asbulkgo){ const o=off(AS.bulk.off), g=AS.bulk.grade; if(!o||!g){ AS.msg="Choose a course and a grade."; return RENDER["a-sched"](); } let n=0;
+    asStudents().filter(r=>r.grade===g).forEach(r=>{ const q=asReq(r.k); if(q.indexOf(o.id)<0){ asSetReq(r.k,q.concat([o.id])); n++; } });
+    AS.msg=n?o.name+" added for "+pl(n,"student")+" in grade "+g+".":"Every student in grade "+g+" already has "+o.name+"."; return RENDER["a-sched"](); }
+  if(d.ascsv){ const on={}; D.offers.forEach(o=>{ on[o.id]=o.name; }); const rows=[["First name","Last name","Student ID","Email","Grade","Courses"]].concat(asStudents().map(r=>[r.first,r.last,r.sid,r.email,r.grade,asReq(r.k).filter(id=>on[id]).map(id=>on[id]).join("; ")])); sisDl("course-requests.csv",rows,"asst"); return; }
+  if(d.asbuild){ const term=D.terms.some(x=>x.id===SCHD.term)?SCHD.term:D.terms[0].id; AS.busy=true; AS.msg=""; RENDER["a-sched"](); setTimeout(()=>{ try{ AS.draft={term,r:asRun(term)}; }catch(x){ AS.msg="The build stopped with an error. Check the courses offered and try again."; } AS.busy=false; RENDER["a-sched"](); },30); return; }
+  if(d.asapply) return asApply();
+  if(d.asdiscard){ AS.draft=null; AS.msg=""; return RENDER["a-sched"](); }
+  if(d.asundo) return asUndo(d.asundo); });
+document.addEventListener("change",e=>{ const t=e.target, d=t.dataset||{}; if(!SCHD.d) return; const D=SCHD.d;
+  if(d.asof){ const [id,f]=d.asof.split("|"), o=D.offers.find(x=>x.id===id); if(!o) return; o[f]=f==="name"?t.value.trim():t.value; asOffNorm(o); schedSave(); if(f!=="name") RENDER["a-sched"](); return; }
+  if(d.asaq&&t.value){ asSetReq(d.asaq,asReq(d.asaq).concat([t.value])); return RENDER["a-sched"](); }
+  if(d.asbulk){ AS.bulk[d.asbulk]=t.value; return; }
+  if(d.asgf!==undefined){ AS.grade=t.value; return RENDER["a-sched"](); }
+  if(d.asup&&t.files&&t.files[0]){ t.files[0].text().then(asImport); t.value=""; } });
+document.addEventListener("input",e=>{ const t=e.target; if(!(t.matches&&t.matches("[data-asq]"))) return; AS.q=t.value; if(!GB.school) return; clearTimeout(AS.t);
+  AS.t=setTimeout(async()=>{ const q=AS.q.trim(), o=SCHD.d&&SCHD.d.offers.find(x=>x.id===t.dataset.asq); if(!o) return; if(q.length<2) AS.res=[]; else{ try{ AS.res=await KVUSER.search(q); }catch(x){ AS.res=[]; } } if(q!==AS.q.trim()) return; const r=$("#asres"); if(r) r.innerHTML=asResHTML(o); },250); });
+document.addEventListener("keydown",e=>{ const t=e.target; if(e.key!=="Enter"||!(t.matches&&t.matches("[data-asq]"))||GB.school) return; const o=SCHD.d&&SCHD.d.offers.find(x=>x.id===t.dataset.asq), n=t.value.trim(); if(!o||!n) return; e.preventDefault();
+  if(!o.teachers.some(x=>!x.id&&x.name.toLowerCase()===n.toLowerCase())){ o.teachers.push({id:"",name:n}); schedSave(); } AS.q=""; RENDER["a-sched"](); const q=$("#asq"); if(q) q.focus(); });
 
 RENDER.unit=renderUnit;
 
