@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="strict-origin-when-cross-origin"><style>:root{box-sizing:border-box}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style></head><body><meta name="trellis-build" content="20261215.0227">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="strict-origin-when-cross-origin"><style>:root{box-sizing:border-box}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style></head><body><meta name="trellis-build" content="20261215.0444">
 <title>Trellis</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@500;600;700;800&family=Barlow:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
@@ -2344,6 +2344,24 @@ button.smc{cursor:pointer}
 .asteach .chip{margin:2px 2px 2px 0}
 .astpick{margin-top:8px;min-width:220px}
 .astpick .pillset{display:flex;flex-wrap:wrap;gap:6px}
+
+/* ---------- Early warning and interventions (ews.js) ---------- */
+table.ewst td{vertical-align:top}
+table.ewst tr.sel td{background:color-mix(in srgb,var(--cyan) 9%,transparent)}
+.ewst .chip{display:inline-block;margin:0 4px 4px 0;font-size:12px;white-space:normal}
+.ewpanel{border-left:3px solid var(--cyan);margin-bottom:14px}
+.ewwhy{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0}
+.ewwhy ul,.ewmini{margin:4px 0 0;padding-left:18px}
+.ewplan{margin-top:10px}
+.ewplan.done{opacity:.82}
+.ewsteps{margin:4px 0 6px;padding-left:20px}
+.ewform{margin-top:8px}
+.ewform textarea{margin-top:8px;width:100%}
+.ewdraft{margin-top:10px}
+.ewdraft textarea{width:100%}
+.ewst .statepill{white-space:nowrap}
+.ewplan a{color:var(--cyan)}
+.ewpanel .gsh .nextcta{flex-wrap:nowrap;align-items:center}
 
 </style>
 
@@ -10850,7 +10868,7 @@ document.addEventListener("keydown",e=>{ if(!CIN.on||e.metaKey||e.ctrlKey||e.alt
    Supabase `bridge` schema (bridge.releases, bridge.refresh_runs). Trellis reads them through trellis-host /v1/public/status.
    See suite/PROTOTYPE-SUITE.md. */
 const TRELLIS_VERSION="0.9.0";
-const TRELLIS_BUILD="20261215.0227";   /* stamped by build.py: YYYYMMDD.HHMM (UTC) */
+const TRELLIS_BUILD="20261215.0444";   /* stamped by build.py: YYYYMMDD.HHMM (UTC) */
 const THOST="https://hyxiagexyptzvetqjmnj.supabase.co/functions/v1/trellis-host";
 const SU={st:null,first:true,host:null,run:null,arm:0,armT:0,ban:null,cd:0,cdT:0,t0:Date.now(),poll:0};
 const suBuilt=()=>/^\d{8}\.\d{4}$/.test(TRELLIS_BUILD);
@@ -12055,6 +12073,306 @@ document.addEventListener("input",e=>{ const t=e.target; if(!(t.matches&&t.match
   AS.t=setTimeout(async()=>{ const q=AS.q.trim(), o=SCHD.d&&SCHD.d.offers.find(x=>x.id===t.dataset.asq); if(!o) return; if(q.length<2) AS.res=[]; else{ try{ AS.res=await KVUSER.search(q); }catch(x){ AS.res=[]; } } if(q!==AS.q.trim()) return; const r=$("#asres"); if(r) r.innerHTML=asResHTML(o); },250); });
 document.addEventListener("keydown",e=>{ const t=e.target; if(e.key!=="Enter"||!(t.matches&&t.matches("[data-asq]"))||GB.school) return; const o=SCHD.d&&SCHD.d.offers.find(x=>x.id===t.dataset.asq), n=t.value.trim(); if(!o||!n) return; e.preventDefault();
   if(!o.teachers.some(x=>!x.id&&x.name.toLowerCase()===n.toLowerCase())){ o.teachers.push({id:"",name:n}); schedSave(); } AS.q=""; RENDER["a-sched"](); const q=$("#asq"); if(q) q.focus(); });
+
+/* =================== Early warning and interventions ===================
+   Radar: one private support score per student (0 to 10, higher means a closer look is due), always shown with
+   its reasons. It reads the school record: attendance over a window, standards below a level, missing work,
+   behaviour concerns, wellbeing worries and attribute deductions. Thresholds: school/setup/ews (admins change).
+   Interventions: school/support/<student key> = {team:[staff ids], snooze:{until,by,n}, plans:[plan]}.
+   trellis-api v6 lets admins, the student's teachers and the staff on the doc's team read and write it.
+   Staff only: never shown in the student or family portals, hidden under the privacy screen.
+   The score is a prompt for a human look, never a decision or a label. */
+const EWS_DEF={days:30,att1:95,att2:90,tard:4,low:1.5,lowN:3,miss:3,con:3};
+const EWS_AREA=[["att","Attendance"],["acad","Learning"],["beh","Behaviour"],["well","Wellbeing"]];
+const ewsAreaLab=a=>(EWS_AREA.find(x=>x[0]===a)||EWS_AREA[1])[1];
+const EW={cfg:null,cfgLoaded:false,f:"act",grade:"",area:"",q:"",open:"",draft:null,ci:null,close:null,msg:"",res:[],rq:"",rt:0,cfgOpen:false};
+const SUP={d:{},at:{},snap:{},loaded:false,busy:false,q:{},msg:""};
+
+/* ---------- settings ---------- */
+const ewsCfgPath=()=>GB.school?"school/setup/ews":GB.base+"/gbews";
+const ewsCfg=()=>Object.assign({},EWS_DEF,EW.cfg||{});
+async function ewsCfgLoad(){ if(EW.cfgLoaded||!GB.db||!(GB.mode==="db"||GB.mode==="readonly")) return; EW.cfgLoaded=true;
+  try{ const x=await GB.db.doc(ewsCfgPath()).get(); if(x.exists) EW.cfg=clone(x.data()); }catch(e){} if(S.view==="ews") RENDER.ews(); }
+function ewsCfgSave(){ if(!(GB.db&&GB.mode==="db")) return; GB.db.doc(ewsCfgPath()).set(ewsCfg()).then(()=>{ EW.msg=""; }).catch(e=>{ EW.msg=e&&e.code==="invalid_argument"?"Only administrators change the early-warning settings.":"A settings change didn’t save. Try again."; const s=$("#ewst"); if(s) s.textContent=EW.msg; }); }
+
+/* ---------- the score ---------- */
+function ewsScore(x){
+  const T=ewsCfg(), p=GB.prof[x.k]||PEMPTY, R=[]; let pts=0;
+  const add=(n,area,t)=>{ pts+=n; R.push({n,area,t}); };
+  /* attendance over the window, every class the student takes */
+  if(ATT.loaded){ const lim=isoD(new Date(Date.now()-T.days*BDAY)); let days=0,pres=0,tar=0;
+    x.cls.forEach(c=>{ const s=c.students.find(z=>skey(z)===x.k); if(!s) return; const D=attOf(c.id).d;
+      Object.keys(D).forEach(dt=>{ if(dt<lim) return; const v=(D[dt].m||{})[s.id]||"P"; days++; if(v==="P"||v==="T") pres++; if(v==="T") tar++; }); });
+    if(days>=5){ const r=Math.round(pres/days*100);
+      if(r<=T.att2) add(3,"att","Present "+r+"% of class days in the last "+T.days+" days");
+      else if(r<T.att1) add(1,"att","Present "+r+"% of class days in the last "+T.days+" days");
+      if(tar>=T.tard) add(1,"att",tar+" late arrivals in "+T.days+" days"); } }
+  /* standards below the level, and missing work */
+  const low=[]; let miss=0;
+  x.cls.forEach(c=>{ const s=c.students.find(z=>skey(z)===x.k); if(!s) return;
+    clsStandards(c).forEach(cd=>{ const v=mastery(c,s.id,cd); if(v!==null&&v<T.low) low.push(cd+" ("+c.name+")"); });
+    miss+=c.asg.filter(a=>isMissing(a,stOf(c,a,s))).length; });
+  if(low.length) add(low.length>=T.lowN?3:2,"acad",pl(low.length,"standard")+" below "+(T.low<=1.5?"Developing":"the expected level")+": "+low.slice(0,3).join(", ")+(low.length>3?" and more":""));
+  if(miss) add(miss>=T.miss?2:1,"acad",pl(miss,"missing assignment"));
+  /* behaviour and wellbeing (the last two weeks, as on the Wellbeing page) */
+  const st=behStats(p,14);
+  if(st.con>=T.con) add(2,"beh",st.con+" behaviour concerns in two weeks");
+  else if(st.con>=2&&st.pos<st.con) add(1,"beh","More concerns than positives in two weeks");
+  if(st.worry) add(3,"well","Wellbeing worry logged");
+  const ded=(Array.isArray(p.pts)?p.pts:[]).filter(e=>e.at>=Date.now()-30*BDAY&&e.pts<0).length;
+  if(ded>=3) add(1,"beh",ded+" attribute deductions in 30 days");
+  const score=Math.min(10,pts), band=st.worry||score>=5?"act":score>=2?"watch":"ok";
+  return {score,band,R,low,miss,tier:(p.tier||"1")};
+}
+const EWB={act:["Act now","no"],watch:["Watch","mid"],ok:["On track","ok"],na:["Team member","ok"]};
+const ewsAv=r=>r.x.cls.length?avatar(r.x.cls[0],r.x.s,22):"";
+
+/* ---------- support plans (school/support/<key>) ---------- */
+const supPath=k=>GB.school?"school/support/"+k:null;
+function supNorm(d){ d=d&&typeof d==="object"?d:{}; d.team=Array.isArray(d.team)?d.team.filter(x=>typeof x==="string"):[]; d.plans=Array.isArray(d.plans)?d.plans:[];
+  d.plans.forEach(pl_=>{ pl_.checks=Array.isArray(pl_.checks)?pl_.checks:[]; pl_.steps=Array.isArray(pl_.steps)?pl_.steps:[]; pl_.owner=pl_.owner&&typeof pl_.owner==="object"?pl_.owner:{id:"",name:""}; pl_.status=pl_.status||"open"; });
+  if(d.snooze&&typeof d.snooze!=="object") delete d.snooze; d.who=d.who&&typeof d.who==="object"?d.who:{}; return d; }
+const supOf=k=>SUP.d[k]||(SUP.d[k]=supNorm({}));
+async function supLoad(){
+  if(SUP.loaded||SUP.busy||GB.mode==="loading"||!GB.db) return; SUP.busy=true;
+  try{
+    if(GB.school){ const col=await GB.db.collection("school/support").get(); col.docs.forEach(d=>{ const b=d.data(); if(!b) return; SUP.d[d.id]=supNorm(clone(b)); SUP.at[d.id]=d.at; SUP.snap[d.id]=JSON.stringify(SUP.d[d.id]); }); }
+    else if(GB.mode==="db"||GB.mode==="readonly"){ const x=await GB.db.doc(GB.base+"/gbsupport").get(); const b=x.exists?clone(x.data()):{}; Object.keys(b.s||{}).forEach(k=>{ SUP.d[k]=supNorm(b.s[k]); }); }
+  }catch(e){ SUP.msg="Support plans couldn’t load just now. Reload to try again."; }
+  SUP.loaded=true; SUP.busy=false; ewsSeen(); if(/^(ews|student)$/.test(S.view)&&RENDER[S.view]) RENDER[S.view](); if(typeof tbRender==="function") tbRender();
+}
+/* two people saved the same student's plans: keep both, plan by plan and check-in by check-in */
+function supMerge(a,b){ const out=supNorm(clone(b)); a=supNorm(clone(a));
+  out.team=[...new Set(out.team.concat(a.team))];
+  if(a.snooze&&(!out.snooze||(a.snooze.at||0)>(out.snooze.at||0))) out.snooze=a.snooze; if(a.snooze===null) out.snooze=null;
+  a.plans.forEach(pa=>{ const pb=out.plans.find(x=>x.id===pa.id); if(!pb){ out.plans.push(pa); return; }
+    const checks=pb.checks.slice(); pa.checks.forEach(c=>{ if(!checks.some(z=>z.id===c.id)) checks.push(c); });
+    Object.assign(pb,(pa.at||0)>=(pb.at||0)?pa:{},{checks:checks.sort((x,y)=>x.at-y.at)}); });
+  return out; }
+function supSave(k){
+  const d=supOf(k); if(!GB.db||GB.mode!=="db"){ ewsStat(); return; }
+  if(!GB.school){ clearTimeout(SUP.qt); SUP.qt=setTimeout(()=>{ GB.db.doc(GB.base+"/gbsupport").set({s:clone(SUP.d)}).catch(()=>{ SUP.msg="A support plan didn’t save. It will retry with your next change."; ewsStat(); }); },400); return; }
+  const q=SUP.q[k]||(SUP.q[k]={t:0,busy:false,dirty:false}); q.dirty=true; clearTimeout(q.t); ewsStat(true);
+  q.t=setTimeout(async function go(){ if(q.busy) return; q.busy=true; q.dirty=false;
+    try{ let data=clone(supOf(k));
+      for(let i=0;i<5;i++){ const r=await GB.db.doc(supPath(k)).setIf(data,SUP.at[k]===undefined?null:SUP.at[k]);
+        if(r.ok){ SUP.at[k]=r.at; SUP.snap[k]=JSON.stringify(data); break; }
+        data=supMerge(supOf(k),r.exists?r.data:{}); SUP.d[k]=supNorm(clone(data)); SUP.at[k]=r.exists?r.at:null; }
+      SUP.msg=""; }
+    catch(e){ SUP.msg=e&&e.code==="invalid_argument"?"You can see this student’s plans but not change them. Ask their teacher or an administrator to add you to the team.":"A support plan didn’t save. It will retry with your next change."; }
+    q.busy=false; if(q.dirty) go(); else { ewsStat(); if(S.view==="ews"&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")) RENDER.ews(); } },450);
+}
+function ewsStat(busy){ const el=$("#ewst"); if(!el) return; const any=busy||Object.values(SUP.q).some(q=>q.dirty||q.busy); el.textContent=SUP.msg||EW.msg||(any?"Saving…":""); }
+
+/* ---------- plan helpers ---------- */
+const ewsMe=()=>({id:GB.uid||"",name:(typeof AUTH!=="undefined"&&AUTH.st&&AUTH.st.name)||"You"});
+const ewsWho=o=>o&&o.id?(o.id===GB.uid?"You":SDB.names[o.id]||o.name||"A colleague"):(o&&o.name)||"No one yet";
+const addDays=(iso,n)=>{ const d=new Date(iso+"T12:00:00"); d.setDate(d.getDate()+n); return isoD(d); };
+function planDue(p_){ if(p_.status!=="open") return null; const last=p_.checks.length?isoD(new Date(p_.checks[p_.checks.length-1].at)):p_.start; return addDays(last||today(),+p_.every||7); }
+const planOver=p_=>{ const d=planDue(p_); return !!d&&d<today(); };
+const openPlans=k=>(SUP.d[k]?SUP.d[k].plans:[]).filter(p_=>p_.status==="open");
+const EWS_TPL={
+  att:{goal:"Be present for at least 95% of school days over the next six weeks.",steps:["Call home this week to understand what is getting in the way","Daily check-in with one trusted adult (Check and Connect)","Notice and celebrate each week of better attendance"],weeks:6},
+  acad:{goal:"Reach Developing or better on the standards listed, and hand in every missing assignment, within three weeks.",steps:["Small-group reteach three times a week","A weekly catch-up session for missing work","Share the plan with the family and the student’s other teachers"],weeks:3},
+  beh:{goal:"One concern or fewer a week, and about five positives for every concern, over the next four weeks.",steps:["Check-in, check-out each day with a named adult","Teach and practise the expected routine, with a precorrection before hard moments","A positive note home each week"],weeks:4},
+  well:{goal:"Meet the counsellor this week and agree how the student will be supported.",steps:["Counsellor meeting within two school days","Tell the safeguarding lead today","Agree one trusted adult the student can go to"],weeks:2}};
+function ewsDraft(x,sc){
+  const by={}; sc.R.forEach(r=>{ by[r.area]=(by[r.area]||0)+r.n; });
+  const area=by.well?"well":Object.keys(by).sort((a,b)=>by[b]-by[a])[0]||"acad", T=EWS_TPL[area];
+  let goal=T.goal; if(area==="acad"&&sc.low.length) goal="Reach Developing or better on "+sc.low.slice(0,3).join(", ")+(sc.miss?", and hand in "+pl(sc.miss,"missing assignment"):"")+", within three weeks.";
+  return {k:x.k,area,tier:sc.band==="act"||area==="well"?"3":"2",goal,steps:T.steps.join("\n"),owner:ewsMe(),review:addDays(today(),T.weeks*7),every:7,meet:"",slots:ewsSlots(GB.uid),why:sc.R.map(r=>r.t)};
+}
+/* family meeting: the next school days' periods when the plan's owner teaches nothing, each with a room nobody is using */
+function ewsSlots(ownerId){
+  const D=SCHD.d, out=[]; if(!D||!D.periods.length) return out;
+  const t0=today(), term=(D.terms.find(t=>t.start&&t.end&&t.start<=t0&&t0<=t.end)||D.terms[0]||{}).id||"";
+  const cls=gbAll().map(id=>GB.cls[id]).filter(c=>c&&c.sched&&(!c.sched.term||!term||c.sched.term===term));
+  const mine=c=>{ const ts=clsTeachers(c); return ts.indexOf(ownerId)>=0||(ownerId===GB.uid&&ts.indexOf("me")>=0); };
+  const busy=new Set(), used={}; cls.forEach(c=>{ const s=schOf(c); s.slots.forEach(sl=>{ if(mine(c)) busy.add(sl); if(s.room) (used[sl]||(used[sl]=new Set())).add(s.room); }); });
+  const off=NOSCH(), names=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  for(let i=1;i<=10&&out.length<3;i++){ const iso=addDays(t0,i), dn=names[new Date(iso+"T12:00:00").getDay()]; if(D.days.indexOf(dn)<0||off.indexOf(iso)>=0) continue;
+    const p_=D.periods.find(p=>!busy.has(dn+"|"+p.id)); if(!p_) continue;
+    const room=(D.rooms.find(r=>!(used[dn+"|"+p_.id]||new Set()).has(r.id))||{}).id||"";
+    out.push({d:iso,p:p_.id,room}); }
+  return out; }
+function slotText(m){ if(!m||!m.d) return ""; const D=SCHD.d, p_=D&&D.periods.find(x=>x.id===m.p);
+  return new Date(m.d+"T12:00:00").toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})+(p_?", "+p_.name+(p_.start?" ("+p_.start+")":""):"")+(m.room?", "+(roomName(m.room)||"room"):""); }
+function ewsMail(x,p_){ const P=GB.prof[x.k]||PEMPTY, to=(P.guardians||[]).map(g=>g.email).filter(Boolean); if(!to.length) return "";
+  const nm=realName(x.s), body="Hello,\n\nWe would like to meet with you about how we can support "+nm+" at school"+(p_.meet&&p_.meet.d?", on "+slotText(p_.meet):"")+". Please let us know if that time works, or suggest another.\n\nWith thanks,\n"+ewsWho(p_.owner);
+  return 'mailto:'+to.map(encodeURIComponent).join(",")+'?subject='+encodeURIComponent("Meeting about "+nm)+'&body='+encodeURIComponent(body); }
+
+/* ---------- the page ---------- */
+VIEWS.ews={t:"Early warning",g:"Students",k:"ews"};
+if(!document.getElementById("v-ews")){ const sct=document.createElement("section"); sct.className="view"; sct.id="v-ews"; sct.hidden=true; $("#main .page").appendChild(sct); }
+(function(){ const A=PORTALS.admin.nav, i=A.findIndex(x=>x[0]==="wellbeing"); if(!A.some(x=>x[0]==="ews")) A.splice(i>=0?i+1:A.length,0,["ews","Early warning","heart"]); PV.ews=["Early warning"];
+  const d=document.querySelector('.sitem[data-nav="directory"]'); if(d&&!document.querySelector('.sitem[data-nav="ews"]')){ const b=document.createElement("button"); b.className="sitem"; b.type="button"; b.dataset.nav="ews"; b.dataset.key="ews";
+    b.innerHTML=SVGI('<path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z"/><path d="M12 12 18 7"/><path d="M12 7v5"/>')+'Early warning'; d.after(b); } })();
+function ewsRows(){ const ER={}; if(typeof enrRows==="function") enrRows().forEach(r=>{ ER[r.k]=r; });
+  return allStudents().filter(x=>!ER[x.k]||ER[x.k].st==="enrolled"||ER[x.k].st==="accepted").map(x=>{ const p=GB.prof[x.k]||PEMPTY, sc=ewsScore(x), sup=SUP.d[x.k], snz=sup&&sup.snooze&&sup.snooze.until>=today()?sup.snooze:null;
+    return {x,sc,grade:p.grade||(ER[x.k]&&ER[x.k].grade)||x.cls[0].grade||"",plans:openPlans(x.k),snz}; })
+   .concat(ewsTeamRows()); }
+/* students whose plans this person is on the team for, without teaching them: the plan, not the record */
+function ewsTeamRows(){ const have=new Set(allStudents().map(x=>x.k));
+  return Object.keys(SUP.d).filter(k=>!have.has(k)&&SUP.d[k].plans.length).map(k=>{ const w=SUP.d[k].who||{};
+    return {x:{k,s:{id:k,first:w.first||"",last:w.last||(w.first?"":"Student")},cls:[]},sc:{score:null,band:"na",R:[],low:[],miss:0,tier:"1"},grade:w.grade||"",plans:openPlans(k),snz:null,ext:true}; }); }
+RENDER.ews=function(){
+  const el=$("#v-ews"); if(GB.mode==="loading"){ el.innerHTML='<div class="card"><p class="note" style="margin:0">Loading…</p></div>'; return; }
+  if(!ATT.loaded&&typeof attLoad==="function") attLoad(); if(!SUP.loaded) supLoad(); if(!EW.cfgLoaded) ewsCfgLoad(); if(!SCHD.loaded&&typeof schedLoad==="function") schedLoad();
+  if(GBU.priv){ el.innerHTML='<div class="card"><p class="note" style="margin:0">Early warning is hidden while the privacy screen is on.</p></div>'; return; }
+  const all=allStudents(); if(!all.length&&!ewsTeamRows().length){ el.innerHTML='<div class="card"><p class="note" style="margin:0">No students yet. Add a class first.</p></div>'; return; }
+  if(!all.length&&EW.f==="act") EW.f="mine";
+  const rows=ewsRows(), admin=portal()==="admin", q=EW.q.trim().toLowerCase();
+  const act=rows.filter(r=>r.sc.band==="act"&&!r.snz), watch=rows.filter(r=>r.sc.band==="watch"&&!r.snz), withPlan=rows.filter(r=>r.plans.length);
+  const over=withPlan.filter(r=>r.plans.some(planOver)), closed=Object.values(SUP.d).flatMap(d=>d.plans).filter(p_=>p_.status!=="open"), met=closed.filter(p_=>p_.status==="met").length;
+  const F=EW.f, list=rows.filter(r=>(F==="act"?r.sc.band==="act"&&!r.snz:F==="watch"?r.sc.band==="watch"&&!r.snz:F==="plans"?r.plans.length:F==="mine"?r.plans.some(p_=>p_.owner.id===GB.uid):F==="snz"?r.snz:r.sc.score>0)
+    &&(!r.ext||F==="plans"||F==="mine")&&(!EW.grade||r.grade===EW.grade)&&(!EW.area||r.sc.R.some(z=>z.area===EW.area))&&(!q||(realName(r.x.s)+" "+(r.x.s.sid||"")).toLowerCase().indexOf(q)>=0))
+    .sort((a,b)=>(b.sc.score||0)-(a.sc.score||0)||realName(a.x.s).localeCompare(realName(b.x.s)));
+  if(GB.school) sdbNames([...new Set(withPlan.flatMap(r=>r.plans.map(p_=>p_.owner.id)).filter(Boolean))]);
+  let h='<p class="lede">Students who may need a closer look, from attendance, standards, missing work, behaviour and wellbeing. Each score shows its reasons. It is a prompt for a conversation, never a label or a decision. Staff only.</p>'+
+   '<div class="gtiles">'+tileN(act.length,"Act now",'data-ewf="act"',act.length?"hot":"")+tileN(watch.length,"Watch",'data-ewf="watch"',watch.length?"warn":"")+tileN(withPlan.length,"With an open plan",'data-ewf="plans"')+tileN(over.length,"Check-ins overdue",'data-ewf="plans"',over.length?"warn":"")+tileN(met,"Plans that met their goal",'data-ewf="plans"')+'</div>'+
+   '<div class="pillset" style="margin:12px 0 8px">'+[["act","Act now"],["watch","Watch"],["all","Everyone with a score"],["plans","Open plans"],["mine","Plans I lead"],["snz","Paused"]].map(o=>'<button class="pchip" type="button" data-ewf="'+o[0]+'" aria-pressed="'+(F===o[0])+'">'+o[1]+'</button>').join("")+'</div>'+
+   '<div class="numrow" style="align-items:end;flex-wrap:wrap;gap:8px"><div class="cfield" style="max-width:240px"><label for="ewq">Search</label><input class="uin" id="ewq" data-ewq="1" value="'+esc(EW.q)+'" placeholder="Name or student ID"></div>'+
+   '<div class="cfield" style="max-width:140px"><label for="ewg">Grade</label><select class="uin" id="ewg" data-ewg="1"><option value="">All</option>'+GRADES.map(g=>'<option'+(EW.grade===g?' selected':'')+'>'+g+'</option>').join("")+'</select></div>'+
+   '<div class="cfield" style="max-width:180px"><label for="ewa">Reason</label><select class="uin" id="ewa" data-ewa="1"><option value="">Any</option>'+EWS_AREA.map(a=>'<option value="'+a[0]+'"'+(EW.area===a[0]?' selected':'')+'>'+a[1]+'</option>').join("")+'</select></div></div>'+
+   '<p class="uhelp" id="ewst" role="status">'+esc(SUP.msg||EW.msg)+'</p>';
+  if(EW.open){ const r=rows.find(z=>z.x.k===EW.open); if(r) h+=ewsPanel(r); }
+  h+=list.length?'<div class="tscroll"><table class="mx ewst"><thead><tr><th>Student</th><th>Grade</th><th>Score</th><th>Why</th><th>Plan</th><th></th></tr></thead><tbody>'+list.map(r=>{ const b=EWB[r.sc.band];
+      return '<tr'+(EW.open===r.x.k?' class="sel"':'')+'><td><b>'+ewsAv(r)+esc(stuName(r.x.s))+'</b></td><td>'+esc(r.grade)+'</td><td>'+(r.ext?'<span class="note">Their teachers see it</span>':'<span class="statepill '+b[1]+'" title="'+b[0]+'">'+r.sc.score+' · '+b[0]+'</span>')+'</td>'+
+       '<td>'+(r.ext?'<span class="note">You are on the support team</span>':r.sc.R.length?r.sc.R.map(z=>'<span class="chip ewr-'+z.area+'">'+esc(z.t)+'</span>').join(" "):'<span class="note">Nothing flagged</span>')+(r.snz?'<br><small class="note">Paused until '+esc(fmtDue(r.snz.until))+(r.snz.n?': '+esc(r.snz.n):'')+'</small>':'')+'</td>'+
+       '<td>'+(r.plans.length?r.plans.map(p_=>'<span class="statepill '+(planOver(p_)?"mid":"ok")+'">'+esc(ewsAreaLab(p_.area))+' · Tier '+esc(p_.tier)+'</span><br><small>'+esc(ewsWho(p_.owner))+(planOver(p_)?' · check-in overdue':' · next check-in '+esc(fmtDue(planDue(p_))))+'</small>').join("<br>"):'<span class="note">None</span>')+'</td>'+
+       '<td><button class="btn'+(r.plans.length?' quiet':'')+'" type="button" data-ewopen="'+esc(r.x.k)+'">'+(r.plans.length?"Open":"Look closer")+'</button></td></tr>'; }).join("")+'</tbody></table></div>'
+    :'<div class="card"><p class="note" style="margin:0">'+(F==="act"?"No one needs action right now.":F==="watch"?"No one to watch right now.":F==="snz"?"No one is paused.":F==="mine"?"You don’t lead any open plans.":"No students match.")+'</p></div>';
+  h+=ewsHow(admin);
+  el.innerHTML=h; countUp(el);
+};
+function ewsPanel(r){
+  const x=r.x, k=x.k, sup=supOf(k), sc=r.sc, b=EWB[sc.band], c=x.cls[0], s=c?c.students.find(z=>skey(z)===k)||x.s:x.s;
+  let h='<div class="card ewpanel"><div class="gsh" style="justify-content:space-between"><div><div class="ulabel">'+esc(stuName(x.s))+(r.grade?' · Grade '+esc(r.grade):'')+'</div>'+(r.ext?'':'<span class="statepill '+b[1]+'">Score '+sc.score+' of 10 · '+b[0]+'</span>'+(sc.tier!=="1"?' <span class="statepill mid">Behaviour tier '+esc(sc.tier)+'</span>':''))+'</div>'+
+   '<div class="nextcta" style="margin:0">'+(c?'<button class="btn quiet" type="button" data-gbopen="'+c.id+'" data-wbstu="'+s.id+'">Student profile</button>':'')+'<button class="mini" type="button" data-ewclose="1" aria-label="Close">×</button></div></div>';
+  if(r.ext) h+='<p class="note">You are on this student’s support team. Their teachers and administrators see the full record and the score.</p>';
+  else h+=sc.R.length?'<div class="ewwhy">'+EWS_AREA.filter(a=>sc.R.some(z=>z.area===a[0])).map(a=>'<div><b>'+a[1]+'</b><ul>'+sc.R.filter(z=>z.area===a[0]).map(z=>'<li>'+esc(z.t)+' <small class="note">+'+z.n+'</small></li>').join("")+'</ul></div>').join("")+'</div>':'<p class="note">Nothing is flagged for this student right now.</p>';
+  if(!r.ext) h+='<p class="uhelp">Talk with the student and the people who know them before deciding anything. The score only counts what Trellis can see.</p>';
+  /* plans */
+  sup.plans.slice().sort((a,b_)=>(a.status==="open"?0:1)-(b_.status==="open"?0:1)||(b_.made&&b_.made.at||0)-(a.made&&a.made.at||0)).forEach(p_=>{ h+=ewsPlanH(x,p_); });
+  if(EW.draft&&EW.draft.k===k) h+=ewsDraftH(EW.draft);
+  else if(!r.ext) h+='<div class="nextcta"><button class="btn primary" type="button" data-ewdraft="'+esc(k)+'">'+(openPlans(k).length?"Start another plan":"Draft a support plan")+'</button>'+
+    (sup.snooze&&sup.snooze.until>=today()?'<button class="btn quiet" type="button" data-ewunsnz="'+esc(k)+'">Stop the pause</button>':'<button class="btn quiet" type="button" data-ewsnz="'+esc(k)+'">Pause for two weeks</button>')+'</div>';
+  if(GB.school&&sup.team.length){ sdbNames(sup.team); h+='<p class="note" style="margin-top:8px">Team, besides the student’s teachers: '+sup.team.map(id=>esc(ewsWho({id}))).join(", ")+'</p>'; }
+  return h+'</div>';
+}
+const EWP={up:["Better","ok"],same:["No change","mid"],down:["Worse","no"]};
+const EWO={met:["Goal met","ok"],partly:["Partly met","mid"],not:["Not met","no"],closed:["Closed","mid"]};
+function ewsPlanH(x,p_){
+  const open=p_.status==="open", k=x.k, mail=open&&p_.meet&&p_.meet.d?ewsMail(x,p_):"";
+  let h='<div class="card ewplan'+(open?'':' done')+'"><div class="gsh" style="justify-content:space-between"><div class="ulabel">'+esc(ewsAreaLab(p_.area))+' plan · Tier '+esc(p_.tier)+'</div>'+
+   (open?'<span class="statepill '+(planOver(p_)?"mid":"ok")+'">'+(planOver(p_)?"Check-in overdue":"Next check-in "+esc(fmtDue(planDue(p_))))+'</span>':'<span class="statepill '+(EWO[p_.status]||EWO.closed)[1]+'">'+(EWO[p_.status]||EWO.closed)[0]+'</span>')+'</div>'+
+   '<p style="margin:6px 0"><b>Goal:</b> '+esc(p_.goal)+'</p>'+(p_.steps.length?'<ol class="ewsteps">'+p_.steps.map(t=>'<li>'+esc(t)+'</li>').join("")+'</ol>':'')+
+   '<p class="note" style="margin:4px 0">Led by '+esc(ewsWho(p_.owner))+' · started '+esc(fmtDue(p_.start))+' · review '+esc(fmtDue(p_.review))+' · check in every '+(+p_.every===14?"two weeks":"week")+'</p>'+
+   (p_.meet&&p_.meet.d?'<p class="note" style="margin:4px 0">Family meeting: '+esc(slotText(p_.meet))+(p_.meet.done?' · held':'')+(mail?' · <a href="'+mail+'">Email the family</a>':'')+(open&&!p_.meet.done?' · <button class="linkbtn" type="button" data-ewmet="'+esc(k)+'|'+p_.id+'">Mark as held</button>':'')+'</p>':'');
+  if(p_.why&&p_.why.length) h+='<details><summary class="note">Why it started</summary><ul>'+p_.why.map(t=>'<li>'+esc(t)+'</li>').join("")+'</ul></details>';
+  if(p_.checks.length) h+='<ol class="hist">'+p_.checks.slice().reverse().map(c=>'<li><span class="hd">'+esc(fmtD(c.at))+'</span><span><b class="statepill '+(EWP[c.prog]||EWP.same)[1]+'">'+(EWP[c.prog]||EWP.same)[0]+'</b> '+esc(c.n||"")+' <span class="hint2">'+esc(ewsWho({id:c.by,name:c.byName}))+'</span></span></li>').join("")+'</ol>';
+  if(open){
+    if(EW.ci===p_.id) h+='<div class="ewform"><div class="pillset">'+Object.keys(EWP).map(v=>'<button class="pchip" type="button" data-ewprog="'+v+'" aria-pressed="'+(EW.prog===v)+'">'+EWP[v][0]+'</button>').join("")+'</div><textarea class="uin" id="ewcin" rows="2" maxlength="400" placeholder="What you saw, and what happens next"></textarea><div class="nextcta" style="margin:6px 0 0"><button class="btn primary" type="button" data-ewcisave="'+esc(k)+'|'+p_.id+'">Save the check-in</button><button class="btn quiet" type="button" data-ewcix="1">Cancel</button></div></div>';
+    else if(EW.close===p_.id) h+='<div class="ewform"><div class="pillset">'+["met","partly","not"].map(v=>'<button class="pchip" type="button" data-ewout="'+v+'" aria-pressed="'+(EW.out===v)+'">'+EWO[v][0]+'</button>').join("")+'</div><textarea class="uin" id="ewcon" rows="2" maxlength="400" placeholder="What worked, and what happens now"></textarea><div class="nextcta" style="margin:6px 0 0"><button class="btn primary" type="button" data-ewclsave="'+esc(k)+'|'+p_.id+'"'+(EW.out?'':' disabled')+'>Close the plan</button><button class="btn quiet" type="button" data-ewclx="1">Cancel</button></div></div>';
+    else h+='<div class="nextcta" style="margin:8px 0 0"><button class="btn" type="button" data-ewci="'+p_.id+'">Add a check-in</button><button class="btn quiet" type="button" data-ewcl="'+p_.id+'">Close the plan</button></div>';
+  } else if(p_.outcome) h+='<p class="note">Outcome: '+esc(p_.outcome)+'</p>';
+  return h+'</div>';
+}
+function ewsDraftH(d){
+  const fld=(id,l,inner)=>'<div class="cfield"><label for="ewd-'+id+'">'+l+'</label>'+inner+'</div>';
+  return '<div class="card ewdraft"><div class="ulabel">New support plan (a draft until you start it)</div>'+
+   '<div class="numrow">'+fld("area","Area",'<select class="uin" id="ewd-area" data-ewd="area">'+EWS_AREA.map(a=>'<option value="'+a[0]+'"'+(d.area===a[0]?' selected':'')+'>'+a[1]+'</option>').join("")+'</select>')+
+     fld("tier","Tier",'<select class="uin" id="ewd-tier" data-ewd="tier"><option value="2"'+(d.tier==="2"?' selected':'')+'>Tier 2: targeted</option><option value="3"'+(d.tier==="3"?' selected':'')+'>Tier 3: intensive</option></select>')+'</div>'+
+   fld("goal","Goal (specific, and checkable by the review date)",'<textarea class="uin" id="ewd-goal" data-ewd="goal" rows="2" maxlength="400">'+esc(d.goal)+'</textarea>')+
+   fld("steps","What will happen (one step on each line)",'<textarea class="uin" id="ewd-steps" data-ewd="steps" rows="4" maxlength="1200">'+esc(d.steps)+'</textarea>')+
+   '<div class="numrow">'+fld("review","Review on",'<input class="uin" type="date" id="ewd-review" data-ewd="review" value="'+esc(d.review)+'">')+
+     fld("every","Check in",'<select class="uin" id="ewd-every" data-ewd="every"><option value="7"'+(+d.every===7?' selected':'')+'>Every week</option><option value="14"'+(+d.every===14?' selected':'')+'>Every two weeks</option></select>')+'</div>'+
+   '<div class="cfield"><label>Led by</label><div class="pillset"><span class="chip">'+esc(ewsWho(d.owner))+'</span>'+(d.owner.id!==GB.uid?' <button type="button" class="linkbtn" data-ewome="1">Lead it myself</button>':'')+'</div>'+
+     (GB.school?'<input class="uin" id="ewown" data-ewown="1" autocomplete="off" placeholder="Hand it to a counsellor or colleague: find them by name or email" value="'+esc(EW.rq)+'" style="margin-top:6px"><div id="ewres">'+ewsResH()+'</div>':'')+'</div>'+
+   '<div class="cfield"><label>Family meeting</label>'+(d.slots.length?'<div class="pillset">'+d.slots.map((m,i)=>'<button class="pchip" type="button" data-ewslot="'+i+'" aria-pressed="'+(d.meet===String(i))+'">'+esc(slotText(m))+'</button>').join("")+'<button class="pchip" type="button" data-ewslot="" aria-pressed="'+(d.meet==="")+'">Not now</button></div><p class="uhelp">Times when '+esc(d.owner.id===GB.uid?"you have":ewsWho(d.owner)+" has")+' no class, each with a room no class is using.</p>'
+     :'<p class="uhelp">Set up the master schedule’s periods and rooms to get suggested times. You can still note a meeting in the steps.</p>')+'</div>'+
+   '<div class="nextcta"><button class="btn primary" type="button" data-ewstart="1">Start the plan</button><button class="btn quiet" type="button" data-ewdx="1">Discard the draft</button></div></div>'; }
+function ewsResH(){ if(!EW.rq.trim()) return ""; const xs=EW.res.filter(p=>p.id!==(EW.draft&&EW.draft.owner.id)); return xs.length?xs.slice(0,6).map(p=>'<button type="button" class="pchip" data-ewpick="'+p.id+'" data-ewname="'+esc(p.name||p.email||"")+'">'+esc(p.name||p.email)+'</button>').join(""):'<p class="uhelp">No one at your school matches “'+esc(EW.rq.trim())+'”.</p>'; }
+function ewsHow(admin){ const T=ewsCfg(), num=(k,l,min,max,st)=>'<div class="cfield" style="max-width:190px"><label for="ewc-'+k+'">'+l+'</label><input class="uin" type="number" id="ewc-'+k+'" data-ewcfg="'+k+'" min="'+min+'" max="'+max+'" step="'+(st||1)+'" value="'+T[k]+'"'+(admin?'':' disabled')+'></div>';
+  return '<details class="card" style="margin-top:14px"'+(EW.cfgOpen?' open':'')+' data-ewcfgd="1"><summary class="ulabel" style="cursor:pointer">How the score works</summary>'+
+   '<table class="mx" style="margin-top:8px"><thead><tr><th>What Trellis sees</th><th>Adds</th></tr></thead><tbody>'+
+   '<tr><td>Present '+T.att2+'% of class days or less over the last '+T.days+' days (chronic absence)</td><td>3</td></tr><tr><td>Present less than '+T.att1+'%</td><td>1</td></tr><tr><td>'+T.tard+' or more late arrivals</td><td>1</td></tr>'+
+   '<tr><td>'+T.lowN+' or more standards below '+T.low+' on the four-point scale</td><td>3</td></tr><tr><td>1 or 2 standards below '+T.low+'</td><td>2</td></tr><tr><td>'+T.miss+' or more missing assignments</td><td>2</td></tr><tr><td>1 or 2 missing assignments</td><td>1</td></tr>'+
+   '<tr><td>'+T.con+' or more behaviour concerns in two weeks</td><td>2</td></tr><tr><td>More concerns than positives in two weeks</td><td>1</td></tr><tr><td>3 or more attribute deductions in 30 days</td><td>1</td></tr><tr><td>A wellbeing worry logged in two weeks (always “Act now”)</td><td>3</td></tr></tbody></table>'+
+   '<p class="note">Act now: 5 or more, or any wellbeing worry. Watch: 2 to 4. The score is capped at 10. Attendance counts once a student has five class days in the window.</p>'+
+   (admin?'<div class="numrow" style="flex-wrap:wrap;gap:8px">'+num("days","Days of attendance",7,180)+num("att1","Watch below (% present)",50,100)+num("att2","Chronic at or below (%)",50,100)+num("tard","Late arrivals",1,50)+num("low","Standards below (1 to 4)",1,4,0.5)+num("lowN","Standards for 3 points",1,20)+num("miss","Missing work for 2 points",1,30)+num("con","Concerns for 2 points",1,20)+'</div><p class="uhelp">These apply to the whole school.</p>':'<p class="uhelp">Administrators set these numbers for the school.</p>')+'</details>'; }
+
+/* ---------- student profile: the same card, short ---------- */
+const _rStuE=RENDER.student; RENDER.student=function(){ _rStuE(); const c=curCls(), s=c&&c.students.find(z=>z.id===GBU.sid), el=$("#v-student"); if(!c||!s||!el||GBU.priv||(GBU.ptab&&GBU.ptab!=="ov")) return;
+  if(!SUP.loaded) supLoad(); const x=allStudents().find(z=>z.k===skey(s)); if(!x) return; const sc=ewsScore(x), b=EWB[sc.band], pls=openPlans(x.k);
+  if(sc.band==="ok"&&!pls.length) return;
+  const h='<div class="card pcard"><div class="gsh" style="justify-content:space-between"><div class="ulabel">Early warning · staff only</div><span class="statepill '+b[1]+'">'+sc.score+' · '+b[0]+'</span></div>'+
+   (sc.R.length?'<ul class="ewmini">'+sc.R.map(z=>'<li>'+esc(z.t)+'</li>').join("")+'</ul>':'')+(pls.length?'<p class="note">'+pls.map(p_=>esc(ewsAreaLab(p_.area))+' plan led by '+esc(ewsWho(p_.owner))+(planOver(p_)?', check-in overdue':'')).join("; ")+'</p>':'')+
+   '<div class="nextcta" style="margin:6px 0 0"><button class="btn" type="button" data-ewgo="'+esc(x.k)+'">'+(pls.length?"Open the plan":"Look closer")+'</button></div></div>';
+  const beh=el.querySelector(".behcard"); if(beh) beh.insertAdjacentHTML("beforebegin",h); else el.insertAdjacentHTML("beforeend",h); };
+
+/* ---------- toolbar bell: plans handed to me, and check-ins that are due ---------- */
+function ewsSeen(){ /* nothing to do: a plan is acknowledged when its owner opens it */ }
+const _acInboxE=typeof acInbox==="function"?acInbox:null;
+if(_acInboxE) acInbox=function(){ const out=_acInboxE(); if(!SUP.loaded||!authIn()||["teacher","admin"].indexOf(S.portal)<0) return out;
+  const nm={}; Object.keys(SUP.d).forEach(k=>{ const w=SUP.d[k].who||{}; if(w.first||w.last) nm[k]=stuName({first:w.first||"",last:w.last||""}); }); allStudents().forEach(x=>{ nm[x.k]=stuName(x.s); }); const mine=[];
+  Object.keys(SUP.d).forEach(k=>SUP.d[k].plans.forEach(p_=>{ if(p_.status!=="open"||p_.owner.id!==GB.uid) return;
+    if(!p_.ack&&p_.made&&p_.made.by!==GB.uid) mine.push({t:"New support plan for you: "+(nm[k]||"a student"),s:p_.goal,go:"v:ews:"+k});
+    else if(planOver(p_)) mine.push({t:"Check-in due: "+(nm[k]||"a student"),s:ewsAreaLab(p_.area)+" plan",go:"v:ews:"+k}); }));
+  return mine.slice(0,6).concat(out); };
+
+/* ---------- events ---------- */
+function ewsFind(k){ return allStudents().find(x=>x.k===k); }
+function ewsOpen(k){ EW.open=k; EW.draft=null; EW.ci=null; EW.close=null; const sup=SUP.d[k]; let ch=false;
+  if(sup) sup.plans.forEach(p_=>{ if(p_.status==="open"&&p_.owner.id===GB.uid&&!p_.ack){ p_.ack=Date.now(); ch=true; } }); if(ch){ supSave(k); if(typeof tbRender==="function") tbRender(); } }
+document.addEventListener("click",e=>{ const t=e.target; if(!t.closest) return; let b;
+  if((b=t.closest("[data-acbgo]"))&&/^v:ews:/.test(b.dataset.acbgo||"")){ e.stopImmediatePropagation(); AC.bell=false; ewsOpen(b.dataset.acbgo.slice(6)); if(S.portal!=="admin"&&S.portal!=="teacher"){ S.portal="teacher"; document.body.dataset.pt="teacher"; } nav("ews"); return; }
+  if((b=t.closest("[data-ewgo]"))){ ewsOpen(b.dataset.ewgo); nav("ews"); return; }
+  if(S.view!=="ews") return;
+  const d=(b=t.closest("[data-ewf],[data-ewopen],[data-ewclose],[data-ewdraft],[data-ewdx],[data-ewstart],[data-ewslot],[data-ewome],[data-ewpick],[data-ewci],[data-ewcix],[data-ewprog],[data-ewcisave],[data-ewcl],[data-ewclx],[data-ewout],[data-ewclsave],[data-ewsnz],[data-ewunsnz],[data-ewmet]"))?b.dataset:null; if(!d) return;
+  if(d.ewf){ EW.f=d.ewf; return RENDER.ews(); }
+  if(d.ewopen){ ewsOpen(EW.open===d.ewopen?"":d.ewopen); RENDER.ews(); const p=$(".ewpanel"); if(p) p.scrollIntoView({block:"start",behavior:"smooth"}); return; }
+  if(d.ewclose){ EW.open=""; EW.draft=null; return RENDER.ews(); }
+  if(d.ewdraft){ const x=ewsFind(d.ewdraft); if(!x) return; if(!SCHD.loaded&&typeof schedLoad==="function") schedLoad(); EW.draft=ewsDraft(x,ewsScore(x)); EW.rq=""; EW.res=[]; RENDER.ews(); const g=$("#ewd-goal"); if(g) g.focus(); return; }
+  if(d.ewdx!==undefined){ EW.draft=null; return RENDER.ews(); }
+  if(d.ewslot!==undefined&&EW.draft){ EW.draft.meet=d.ewslot; return RENDER.ews(); }
+  if(d.ewome!==undefined&&EW.draft){ EW.draft.owner=ewsMe(); EW.draft.slots=ewsSlots(GB.uid); EW.draft.meet=""; return RENDER.ews(); }
+  if(d.ewpick&&EW.draft){ EW.draft.owner={id:d.ewpick,name:d.ewname||""}; SDB.names[d.ewpick]=d.ewname||SDB.names[d.ewpick]; EW.draft.slots=ewsSlots(d.ewpick); EW.draft.meet=""; EW.rq=""; EW.res=[]; return RENDER.ews(); }
+  if(d.ewstart!==undefined) return ewsStart();
+  if(d.ewci){ EW.ci=d.ewci; EW.prog="same"; EW.close=null; RENDER.ews(); const i=$("#ewcin"); if(i) i.focus(); return; }
+  if(d.ewcix!==undefined){ EW.ci=null; return RENDER.ews(); }
+  if(d.ewprog){ EW.prog=d.ewprog; document.querySelectorAll("[data-ewprog]").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.ewprog===EW.prog))); return; }
+  if(d.ewcisave){ const [k,id]=d.ewcisave.split("|"), p_=supOf(k).plans.find(z=>z.id===id); if(!p_) return; const me=ewsMe();
+    p_.checks.push({id:gid("c"),at:Date.now(),by:me.id,byName:me.name,prog:EW.prog||"same",n:($("#ewcin")||{}).value?$("#ewcin").value.trim().slice(0,400):""}); p_.at=Date.now(); EW.ci=null; supSave(k); return RENDER.ews(); }
+  if(d.ewcl){ EW.close=d.ewcl; EW.out=""; EW.ci=null; return RENDER.ews(); }
+  if(d.ewclx!==undefined){ EW.close=null; return RENDER.ews(); }
+  if(d.ewout){ EW.out=d.ewout; document.querySelectorAll("[data-ewout]").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.ewout===EW.out))); const s=$("[data-ewclsave]"); if(s) s.disabled=false; return; }
+  if(d.ewclsave){ const [k,id]=d.ewclsave.split("|"), p_=supOf(k).plans.find(z=>z.id===id); if(!p_||!EW.out) return;
+    p_.status=EW.out; p_.outcome=(($("#ewcon")||{}).value||"").trim().slice(0,400); p_.closed=Date.now(); p_.closedBy=GB.uid||""; p_.at=Date.now(); EW.close=null; supSave(k); return RENDER.ews(); }
+  if(d.ewsnz){ const k=d.ewsnz, s=supOf(k); s.snooze={until:addDays(today(),14),by:GB.uid||"",at:Date.now(),n:""}; supSave(k); EW.msg=""; return RENDER.ews(); }
+  if(d.ewunsnz){ const k=d.ewunsnz, s=supOf(k); s.snooze={until:"",by:GB.uid||"",at:Date.now(),n:""}; supSave(k); return RENDER.ews(); }
+  if(d.ewmet){ const [k,id]=d.ewmet.split("|"), p_=supOf(k).plans.find(z=>z.id===id); if(p_&&p_.meet){ p_.meet.done=true; p_.at=Date.now(); supSave(k); } return RENDER.ews(); }
+},true);
+function ewsStart(){ const d=EW.draft; if(!d) return; const goal=(d.goal||"").trim(); if(!goal){ EW.msg="Write the goal first."; ewsStat(); return; }
+  const k=d.k, sup=supOf(k), me=ewsMe(), m=d.meet!==""&&d.slots[+d.meet]?Object.assign({done:false},d.slots[+d.meet]):null;
+  const p_={id:gid("iv"),area:d.area,tier:d.tier,goal:goal.slice(0,400),steps:String(d.steps||"").split("\n").map(z=>z.trim()).filter(Boolean).slice(0,12).map(z=>z.slice(0,200)),
+    owner:{id:d.owner.id,name:d.owner.name||""},start:today(),review:d.review||addDays(today(),42),every:+d.every===14?14:7,meet:m,why:d.why.slice(0,8),checks:[],status:"open",made:{at:Date.now(),by:me.id},at:Date.now()};
+  if(p_.owner.id===GB.uid) p_.ack=Date.now();
+  const x=ewsFind(k); if(x){ const P=GB.prof[k]||PEMPTY; sup.who={first:x.s.first||"",last:x.s.last||"",grade:P.grade||x.cls[0].grade||""}; }
+  sup.plans.push(p_); if(p_.owner.id&&sup.team.indexOf(p_.owner.id)<0&&p_.owner.id!==GB.uid) sup.team.push(p_.owner.id);
+  EW.draft=null; EW.msg=""; supSave(k); RENDER.ews(); }
+document.addEventListener("input",e=>{ const t=e.target; if(!t.matches) return;
+  if(t.matches("[data-ewq]")){ EW.q=t.value; clearTimeout(EW.qt); EW.qt=setTimeout(()=>{ RENDER.ews(); const i=$("#ewq"); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } },250); return; }
+  if(t.matches("[data-ewd]")&&EW.draft){ EW.draft[t.dataset.ewd]=t.value; return; }
+  if(t.matches("[data-ewown]")){ EW.rq=t.value; clearTimeout(EW.rt); EW.rt=setTimeout(async()=>{ const q=EW.rq.trim(); if(q.length<2) EW.res=[]; else{ try{ EW.res=await KVUSER.search(q); }catch(x){ EW.res=[]; } } if(q!==EW.rq.trim()) return; const r=$("#ewres"); if(r) r.innerHTML=ewsResH(); },250); } });
+document.addEventListener("change",e=>{ const t=e.target; if(!t.matches) return;
+  if(t.matches("[data-ewg]")){ EW.grade=t.value; return RENDER.ews(); }
+  if(t.matches("[data-ewa]")){ EW.area=t.value; return RENDER.ews(); }
+  if(t.matches("[data-ewd]")&&EW.draft){ EW.draft[t.dataset.ewd]=t.value; return; }
+  if(t.matches("[data-ewcfg]")){ const k=t.dataset.ewcfg, v=+t.value; if(!isFinite(v)) return; EW.cfg=Object.assign(ewsCfg(),{[k]:v}); EW.cfgOpen=true; ewsCfgSave(); RENDER.ews(); } });
+document.addEventListener("toggle",e=>{ const t=e.target; if(t&&t.matches&&t.matches("[data-ewcfgd]")) EW.cfgOpen=t.open; },true);
+/* load plans in the background once the school record is in, so the bell can show what is due */
+(function wait(n){ if(GB.mode&&GB.mode!=="loading"&&GB.db&&(GB.mode==="db"||GB.mode==="readonly")){ supLoad(); return; } if(n<40) setTimeout(()=>wait(n+1),1500); })(0);
 
 RENDER.unit=renderUnit;
 
