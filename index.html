@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="strict-origin-when-cross-origin"><style>:root{box-sizing:border-box}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style></head><body><meta name="trellis-build" content="20261214.2322">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="strict-origin-when-cross-origin"><style>:root{box-sizing:border-box}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style></head><body><meta name="trellis-build" content="20261215.0019">
 <title>Trellis</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@500;600;700;800&family=Barlow:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
@@ -2321,6 +2321,16 @@ button.smc{cursor:pointer}
 .mx.heat th small{display:block;font-weight:400;color:var(--ink-faint);font-size:11px;text-transform:none;letter-spacing:0}
 .mx.heat td{text-align:center}
 .mx.heat td.sticky{text-align:left;max-width:320px}
+
+/* master schedule (registrar.js) */
+.mx.sgrid td{vertical-align:top;min-width:110px}
+.mx.sgrid td.sticky small{display:block;color:var(--ink-faint);font-size:11px}
+.mx.sgrid td.clash{background:var(--b1s)}
+.schip{display:block;width:100%;text-align:left;margin:0 0 4px;padding:5px 8px;border-radius:8px;border:1px solid var(--line,rgba(0,0,0,.08));background:var(--b3s);color:inherit;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.schip small{display:block;font-weight:400;color:var(--ink-faint);font-size:11px}
+.mx.enrt .uin{min-width:0;height:auto;padding:4px 6px;font-size:13px}
+.mx.enrt select.uin{min-width:64px} .mx.enrt select[data-enr$="|status"]{min-width:118px}
+.mx.enrt .uin.hr{width:80px} .mx.enrt input[type=date].uin{width:140px}
 
 </style>
 
@@ -10829,7 +10839,7 @@ document.addEventListener("keydown",e=>{ if(!CIN.on||e.metaKey||e.ctrlKey||e.alt
    Supabase `bridge` schema (bridge.releases, bridge.refresh_runs). Trellis reads them through trellis-host /v1/public/status.
    See suite/PROTOTYPE-SUITE.md. */
 const TRELLIS_VERSION="0.9.0";
-const TRELLIS_BUILD="20261214.2322";   /* stamped by build.py: YYYYMMDD.HHMM (UTC) */
+const TRELLIS_BUILD="20261215.0019";   /* stamped by build.py: YYYYMMDD.HHMM (UTC) */
 const THOST="https://hyxiagexyptzvetqjmnj.supabase.co/functions/v1/trellis-host";
 const SU={st:null,first:true,host:null,run:null,arm:0,armT:0,ban:null,cd:0,cdT:0,t0:Date.now(),poll:0};
 const suBuilt=()=>/^\d{8}\.\d{4}$/.test(TRELLIS_BUILD);
@@ -11594,6 +11604,197 @@ RENDER["a-heat"]=function(){
 };
 document.addEventListener("click",e=>{ const t=e.target.closest&&e.target.closest("[data-heatd],[data-heatby]"); if(!t) return;
   if(t.dataset.heatd) GBU.hd=t.dataset.heatd; else GBU.hby=t.dataset.heatby; RENDER["a-heat"](); });
+
+/* =================== Registrar: enrollment register and master schedule ===================
+   Enrollment lives on each student's profile (school/students/<key>): name, student ID, email, grade, homeroom and
+   p.enr = {status, entry, exit}. The register lists every student the school has, in a class or not.
+   The master schedule's frame (terms, days, periods, rooms) is one school document, school/setup/schedule
+   (staff read it, administrators change it). Each class carries its own place in it: c.sched = {term, room, slots:["day|period"]}. */
+const ENR_ST=[["applied","Applied"],["accepted","Accepted"],["enrolled","Enrolled"],["withdrawn","Withdrawn"],["graduated","Graduated"]];
+const enrLab=s=>(ENR_ST.find(x=>x[0]===s)||ENR_ST[2])[1];
+const ENR={q:"",f:"all",add:null,msg:""};
+function enrOf(p){ if(!p.enr||typeof p.enr!=="object") p.enr={}; const e=p.enr; e.status=ENR_ST.some(x=>x[0]===e.status)?e.status:"enrolled"; e.entry=e.entry||""; e.exit=e.exit||""; return e; }
+/* one row per student: everyone on a roster, plus every profile the register added */
+function enrRows(){
+  const m={};
+  allStudents().forEach(x=>{ const p=GB.prof[x.k]||{}; m[x.k]={k:x.k,first:x.s.first||p.first||"",last:x.s.last||p.last||"",sid:x.s.sid||p.sid||"",email:x.s.email||p.email||"",grade:p.grade||x.cls[0].grade||"",homeroom:p.homeroom||"",st:p.enr&&p.enr.status||"enrolled",entry:p.enr&&p.enr.entry||"",exit:p.enr&&p.enr.exit||"",cls:x.cls}; });
+  Object.keys(GB.prof).forEach(k=>{ if(m[k]) return; const p=GB.prof[k]; if(!(p.first||p.last||p.sid)) return;
+    m[k]={k,first:p.first||"",last:p.last||"",sid:p.sid||"",email:p.email||"",grade:p.grade||"",homeroom:p.homeroom||"",st:p.enr&&p.enr.status||"applied",entry:p.enr&&p.enr.entry||"",exit:p.enr&&p.enr.exit||"",cls:[]}; });
+  return Object.values(m).sort((a,b)=>(a.last+a.first).localeCompare(b.last+b.first));
+}
+/* the student's profile, made if missing, with their roster details copied on so the register can show them */
+function enrProf(k){ const r=enrRows().find(x=>x.k===k); if(!GB.prof[k]) GB.prof[k]=normProf({}); const p=GB.prof[k];
+  if(r){ ["first","last","sid","email"].forEach(f=>{ if(!p[f]&&r[f]) p[f]=r[f]; }); if(!p.grade&&r.grade) p.grade=r.grade; } enrOf(p); return p; }
+const enrSave=k=>gbQueue("prof",null,k);
+
+VIEWS["a-enroll"]={t:"Enrollment",g:"Your school",k:"a-enroll"};
+VIEWS["a-sched"]={t:"Master schedule",g:"Your school",k:"a-sched"};
+["a-enroll","a-sched"].forEach(v=>{ if(!document.getElementById("v-"+v)){ const s=document.createElement("section"); s.className="view"; s.id="v-"+v; s.hidden=true; $("#main .page").appendChild(s); } });
+(function(){ const A=PORTALS.admin.nav, i=A.findIndex(x=>x[0]==="a-people");
+  if(!A.some(x=>x[0]==="a-enroll")) A.splice(i+1,0,["a-enroll","Enrollment","people"],["a-sched","Master schedule",PI.cal?"cal":"grid"]);
+  PV["a-enroll"]=["Enrollment"]; PV["a-sched"]=["Master schedule"]; })();
+
+RENDER["a-enroll"]=function(){
+  const el=$("#v-a-enroll"); if(needData(el)) return;
+  const rows=enrRows(), n=s=>rows.filter(r=>r.st===s).length, q=ENR.q.trim().toLowerCase();
+  const show=rows.filter(r=>(ENR.f==="all"||r.st===ENR.f)&&(!q||(r.first+" "+r.last+" "+r.sid+" "+r.email+" "+r.homeroom).toLowerCase().indexOf(q)>=0));
+  const byG={}; rows.filter(r=>r.st==="enrolled").forEach(r=>{ byG[r.grade||"?"]=(byG[r.grade||"?"]||0)+1; });
+  let h='<p class="lede">The school’s register: every student, their status, grade and homeroom, and when they joined or left. Teachers’ class rosters feed it, and you can add students who aren’t in a class yet.</p>'+
+   '<div class="gtiles">'+tileN(n("enrolled"),"Enrolled")+tileN(n("applied")+n("accepted"),"Applied or accepted")+tileN(n("withdrawn"),"Withdrawn",'',n("withdrawn")?"warn":"")+tileN(n("graduated"),"Graduated")+'</div>';
+  const gs=GRADES.filter(g=>byG[g]).concat(byG["?"]?["?"]:[]);
+  if(gs.length) h+='<div class="sect">Enrolled by grade</div><div class="tscroll"><table class="mx"><thead><tr>'+gs.map(g=>'<th>'+esc(g==="?"?"No grade":gl(g))+'</th>').join("")+'</tr></thead><tbody><tr>'+gs.map(g=>'<td>'+byG[g]+'</td>').join("")+'</tr></tbody></table></div>';
+  h+='<div class="sect">Students</div><div class="numrow" style="align-items:end"><div class="cfield"><label for="enrq">Search</label><input class="uin" id="enrq" data-enrq="1" value="'+esc(ENR.q)+'" placeholder="Name, student ID, email or homeroom"></div>'+
+   '<div class="cfield"><label for="enrf">Status</label><select class="uin" id="enrf" data-enrf="1"><option value="all">Everyone</option>'+ENR_ST.map(s=>'<option value="'+s[0]+'"'+(ENR.f===s[0]?' selected':'')+'>'+s[1]+'</option>').join("")+'</select></div></div>';
+  h+='<div class="nextcta" style="margin:10px 0"><button class="btn primary" type="button" data-enradd="1">Add a student</button><label class="btn quiet">Add from a CSV<input type="file" accept=".csv,text/csv" data-enrup="1" hidden></label><button class="btn quiet" type="button" data-enrcsv="1">Download the register (CSV)</button></div><p class="uhelp" id="enrst" role="status">'+esc(ENR.msg)+'</p>';
+  if(ENR.add){ const a=ENR.add, f=(id,l,t)=>'<div class="cfield"><label for="enra-'+id+'">'+l+'</label><input class="uin" id="enra-'+id+'" data-enra="'+id+'" type="'+(t||"text")+'" value="'+esc(a[id]||"")+'"></div>';
+    h+='<div class="card"><div class="ulabel">New student</div><div class="numrow">'+f("first","First name")+f("last","Last name")+'</div><div class="numrow">'+f("sid","Student ID")+f("email","Email (optional)","email")+'</div>'+
+     '<div class="numrow"><div class="cfield"><label for="enra-grade">Grade</label><select class="uin" id="enra-grade" data-enra="grade"><option value="">Choose</option>'+GRADES.map(g=>'<option value="'+g+'"'+(a.grade===g?' selected':'')+'>'+esc(gl(g))+'</option>').join("")+'</select></div>'+f("homeroom","Homeroom")+'</div>'+
+     '<div class="numrow"><div class="cfield"><label for="enra-status">Status</label><select class="uin" id="enra-status" data-enra="status">'+ENR_ST.map(s=>'<option value="'+s[0]+'"'+((a.status||"enrolled")===s[0]?' selected':'')+'>'+s[1]+'</option>').join("")+'</select></div>'+f("entry","Entry date","date")+'</div>'+
+     '<p class="uhelp" role="status">'+esc(a.err||"")+'</p><div class="nextcta" style="margin:0"><button class="btn primary" type="button" data-enrsave="1">Add to the register</button><button class="btn quiet" type="button" data-enrcancel="1">Cancel</button></div></div>'; }
+  if(!rows.length){ el.innerHTML=h+'<div class="card"><p class="note" style="margin:0">No students yet. Add one here, or teachers’ class rosters will fill the register.</p></div>'; countUp(el); return; }
+  const sel=(k,f,opts,v)=>'<select class="uin" data-enr="'+k+'|'+f+'" aria-label="'+(f==="grade"?"Grade":"Status")+'">'+opts.map(o=>'<option value="'+o[0]+'"'+(v===o[0]?' selected':'')+'>'+esc(o[1])+'</option>').join("")+'</select>';
+  h+='<div class="tscroll"><table class="mx enrt"><thead><tr><th>Student</th><th>Student ID</th><th>Grade</th><th>Homeroom</th><th>Status</th><th>Entry</th><th>Exit</th><th>Classes</th></tr></thead><tbody>'+
+   show.map(r=>'<tr><td><b>'+esc((r.first+" "+r.last).trim()||"Student")+'</b>'+(r.email?'<br><small>'+esc(r.email)+'</small>':'')+'</td><td>'+esc(r.sid)+'</td>'+
+    '<td>'+sel(r.k,"grade",[["","–"]].concat(GRADES.map(g=>[g,g])),r.grade)+'</td>'+
+    '<td><input class="uin hr" data-enr="'+r.k+'|homeroom" aria-label="Homeroom" value="'+esc(r.homeroom)+'"></td>'+
+    '<td>'+sel(r.k,"status",ENR_ST,r.st)+'</td>'+
+    '<td><input class="uin" type="date" data-enr="'+r.k+'|entry" aria-label="Entry date" value="'+esc(r.entry)+'"></td>'+
+    '<td><input class="uin" type="date" data-enr="'+r.k+'|exit" aria-label="Exit date" value="'+esc(r.exit)+'"></td>'+
+    '<td>'+r.cls.length+'</td></tr>').join("")+'</tbody></table></div>'+(show.length<rows.length?'<p class="note">Showing '+show.length+' of '+rows.length+'.</p>':'');
+  el.innerHTML=h; countUp(el);
+};
+function enrAddSave(){
+  const a=ENR.add; a.first=(a.first||"").trim(); a.last=(a.last||"").trim(); a.sid=(a.sid||"").trim(); a.email=(a.email||"").trim().toLowerCase();
+  if(!a.first&&!a.last){ a.err="Add the student’s name."; return RENDER["a-enroll"](); }
+  if(!a.sid&&!a.email){ a.err="Add a student ID or an email, so Trellis can match this student in every class."; return RENDER["a-enroll"](); }
+  const k=skey({sid:a.sid,email:a.email});
+  if(GB.prof[k]&&(GB.prof[k].first||GB.prof[k].last)){ a.err="A student with this ID or email is already in the register."; return RENDER["a-enroll"](); }
+  const p=GB.prof[k]||(GB.prof[k]=normProf({})); Object.assign(p,{first:a.first,last:a.last,sid:a.sid,email:a.email,grade:a.grade||"",homeroom:(a.homeroom||"").trim()});
+  p.enr={status:a.status||"enrolled",entry:a.entry||"",exit:""}; enrSave(k);
+  ENR.msg="Added "+(a.first+" "+a.last).trim()+"."; ENR.add=null; RENDER["a-enroll"]();
+}
+function enrImport(txt){
+  const H=v=>String(v||"").trim(), rows=csvObjs(txt).map(o=>{ const g={}; Object.keys(o).forEach(h=>{ g[h.toLowerCase().replace(/[^a-z]/g,"")]=o[h]; }); return g; });
+  let add=0, upd=0, skip=0;
+  rows.forEach(g=>{ const first=H(g.first||g.firstname||g.givenname), last=H(g.last||g.lastname||g.surname||g.familyname), sid=H(g.studentid||g.sid||g.id||g.studentnumber), email=H(g.email||g.studentemail).toLowerCase();
+    if(!(first||last)||!(sid||email)){ skip++; return; }
+    const k=skey({sid,email}), had=!!(GB.prof[k]&&(GB.prof[k].first||GB.prof[k].last)), p=GB.prof[k]||(GB.prof[k]=normProf({})), e=enrOf(p);
+    Object.assign(p,{first,last,sid,email:email||p.email});
+    const gr=H(g.grade||g.gradelevel).toUpperCase().replace(/^GRADE\s*/,""); if(GRADES.indexOf(gr)>=0) p.grade=gr;
+    if(H(g.homeroom)) p.homeroom=H(g.homeroom);
+    const st=H(g.status).toLowerCase(); if(ENR_ST.some(x=>x[0]===st)) e.status=st; else if(!had) e.status="enrolled";
+    const ed=H(g.entry||g.entrydate||g.startdate); if(/^\d{4}-\d{2}-\d{2}$/.test(ed)) e.entry=ed;
+    const xd=H(g.exit||g.exitdate||g.enddate); if(/^\d{4}-\d{2}-\d{2}$/.test(xd)) e.exit=xd;
+    enrSave(k); had?upd++:add++; });
+  ENR.msg=pl(add,"student")+" added, "+upd+" updated"+(skip?", "+pl(skip,"row")+" skipped (each row needs a name and a student ID or email)":"")+"."; RENDER["a-enroll"]();
+}
+
+/* ---------- master schedule ---------- */
+const SCHD={d:null,loaded:false,busy:false,t:0,msg:"",tab:"grid",term:"",view:"all",open:null};
+const schedPath=()=>GB.school?"school/setup/schedule":GB.base+"/gbsched";
+const DAY_ALL=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+function schedNorm(d){ d=d&&typeof d==="object"?d:{};
+  d.days=Array.isArray(d.days)&&d.days.length?d.days:["Mon","Tue","Wed","Thu","Fri"];
+  d.periods=Array.isArray(d.periods)&&d.periods.length?d.periods:[1,2,3,4,5,6,7].map(i=>({id:"p"+i,name:"Period "+i,start:"",end:""}));
+  d.terms=Array.isArray(d.terms)&&d.terms.length?d.terms:[{id:"t1",name:"Semester 1",start:"",end:""},{id:"t2",name:"Semester 2",start:"",end:""}];
+  d.rooms=Array.isArray(d.rooms)?d.rooms:[]; return d; }
+async function schedLoad(){
+  if(SCHD.loaded||SCHD.busy||GB.mode==="loading") return; SCHD.busy=true;
+  if(GB.db&&(GB.mode==="db"||GB.mode==="readonly")){ try{ const x=await GB.db.doc(schedPath()).get(); SCHD.d=schedNorm(x.exists?clone(x.data()):null); }catch(e){ SCHD.d=schedNorm(null); SCHD.msg="The schedule couldn’t load just now. Reload to try again."; } }
+  else SCHD.d=schedNorm(null);
+  SCHD.loaded=true; SCHD.busy=false; if(/^(a-sched|classes)$/.test(S.view)) RENDER[S.view]();
+}
+function schedSave(){ clearTimeout(SCHD.t); if(!(GB.db&&GB.mode==="db")) return;
+  SCHD.t=setTimeout(async()=>{ try{ await GB.db.doc(schedPath()).set(clone(SCHD.d)); SCHD.msg=""; }catch(e){ SCHD.msg=e&&e.code==="invalid_argument"?"Only administrators change the schedule’s terms, periods and rooms.":"A schedule change didn’t save. It will retry with your next change."; } const s=$("#schst"); if(s) s.textContent=SCHD.msg; },500); }
+const schOf=c=>{ const s=c.sched&&typeof c.sched==="object"?c.sched:(c.sched={}); s.slots=Array.isArray(s.slots)?s.slots:[]; s.term=s.term||""; s.room=s.room||""; return s; };
+const clsTeachers=c=>[c.owner||"me"].concat(Array.isArray(c.teachers)?c.teachers:[]);
+const roomName=id=>((SCHD.d&&SCHD.d.rooms.find(r=>r.id===id))||{}).name||"";
+/* every clash in one term: a room, a teacher or a student booked twice in the same slot */
+function schedClashes(term){
+  const by={}, out=[];
+  gbAll().map(id=>GB.cls[id]).filter(Boolean).forEach(c=>{ const s=schOf(c); if(s.term&&term&&s.term!==term) return; s.slots.forEach(sl=>{ (by[sl]||(by[sl]=[])).push(c); }); });
+  Object.keys(by).forEach(sl=>{ const cs=by[sl]; if(cs.length<2) return;
+    for(let i=0;i<cs.length;i++) for(let j=i+1;j<cs.length;j++){ const a=cs[i], b=cs[j], sa=schOf(a), sb=schOf(b);
+      if(sa.room&&sa.room===sb.room) out.push({sl,a,b,why:"Both in "+roomName(sa.room)});
+      const t=clsTeachers(a).filter(x=>clsTeachers(b).indexOf(x)>=0); if(t.length) out.push({sl,a,b,why:"Same teacher ("+sdbTName(t[0]==="me"?GB.uid:t[0])+")"});
+      const ks=new Set(a.students.map(skey)), both=b.students.filter(s=>ks.has(skey(s))).length; if(both) out.push({sl,a,b,why:pl(both,"student")+" in both"}); } });
+  return {out,by};
+}
+const slotLab=sl=>{ const [d,p]=sl.split("|"), P=(SCHD.d.periods.find(x=>x.id===p)||{}).name||p; return d+" "+P; };
+function schedGrid(classes,term,clashSlots,showWho){
+  const D=SCHD.d, at={}; classes.forEach(c=>{ const s=schOf(c); if(s.term&&term&&s.term!==term) return; s.slots.forEach(sl=>{ (at[sl]||(at[sl]=[])).push(c); }); });
+  return '<div class="tscroll"><table class="mx sgrid"><thead><tr><th class="sticky">Period</th>'+D.days.map(d=>'<th>'+esc(d)+'</th>').join("")+'</tr></thead><tbody>'+
+   D.periods.map(p=>'<tr><td class="sticky"><b>'+esc(p.name)+'</b>'+(p.start?'<small>'+esc(p.start)+(p.end?"–"+esc(p.end):"")+'</small>':'')+'</td>'+D.days.map(d=>{ const sl=d+"|"+p.id, cs=at[sl]||[];
+     return '<td class="'+(clashSlots&&clashSlots.has(sl)?"clash":"")+'">'+cs.map(c=>'<button type="button" class="schip" data-gbopen="'+c.id+'">'+esc(c.name)+'<small>'+esc([roomName(schOf(c).room),showWho?sdbTName(c.owner||""):""].filter(Boolean).join(" · "))+'</small></button>').join("")+'</td>'; }).join("")+'</tr>').join("")+'</tbody></table></div>';
+}
+RENDER["a-sched"]=function(){
+  const el=$("#v-a-sched"); if(needData(el)) return; if(!SCHD.loaded){ el.innerHTML='<p class="note">Loading the schedule…</p>'; schedLoad(); return; }
+  const D=SCHD.d, tab=SCHD.tab, term=D.terms.some(t=>t.id===SCHD.term)?SCHD.term:D.terms[0].id, cls=gbAll().map(id=>GB.cls[id]).filter(Boolean);
+  if(GB.school) sdbNames(cls.map(c=>c.owner||""));
+  const C=schedClashes(term), cset=new Set(C.out.map(x=>x.sl)), placed=cls.filter(c=>{ const s=schOf(c); return s.slots.length&&(!s.term||s.term===term); }).length;
+  let h='<p class="lede">The master schedule, entered by hand: terms, days, periods and rooms, then each class’s place in them. Trellis flags any room, teacher or student booked twice.</p>'+
+   '<div class="gtiles">'+tileN(placed,"Classes placed this term")+tileN(cls.length-placed,"Not placed yet",'',cls.length-placed?"warn":"")+tileN(C.out.length,"Clashes",'',C.out.length?"warn":"")+tileN(D.rooms.length,"Rooms")+'</div>'+
+   '<div class="seg" style="margin:12px 0"><button type="button" data-schtab="grid" aria-selected="'+(tab==="grid")+'">Timetable</button><button type="button" data-schtab="cls" aria-selected="'+(tab==="cls")+'">Place classes</button><button type="button" data-schtab="setup" aria-selected="'+(tab==="setup")+'">Terms, periods and rooms</button></div>'+
+   '<p class="uhelp" id="schst" role="status">'+esc(SCHD.msg)+'</p>';
+  const termSel='<div class="cfield" style="max-width:260px"><label for="schterm">Term</label><select class="uin" id="schterm" data-schterm="1">'+D.terms.map(t=>'<option value="'+t.id+'"'+(t.id===term?' selected':'')+'>'+esc(t.name)+'</option>').join("")+'</select></div>';
+  if(tab==="setup"){
+    const list=(k,label,cols)=>'<div class="sect">'+label+'</div><div class="tscroll"><table class="mx"><thead><tr>'+cols.map(c=>'<th>'+c[1]+'</th>').join("")+'<th></th></tr></thead><tbody>'+
+      D[k].map((x,i)=>'<tr>'+cols.map(c=>'<td><input class="uin" style="min-width:0;padding:4px 6px" '+(c[2]?'type="'+c[2]+'" ':'')+'data-schf="'+k+'|'+i+'|'+c[0]+'" aria-label="'+c[1]+'" value="'+esc(x[c[0]]||"")+'"></td>').join("")+'<td><button class="mini" type="button" data-schrm="'+k+'|'+i+'"'+(D[k].length<2&&k!=="rooms"?' disabled':'')+'>Remove</button></td></tr>').join("")+'</tbody></table></div>'+
+      '<button class="btn quiet" type="button" data-schaddrow="'+k+'">Add '+label.toLowerCase().replace(/s$/,"")+'</button>';
+    h+='<div class="sect">School days</div><div class="pillset">'+DAY_ALL.map(d=>'<button class="pchip" type="button" data-schday="'+d+'" aria-pressed="'+(D.days.indexOf(d)>=0)+'">'+d+'</button>').join("")+'</div>'+
+     list("terms","Terms",[["name","Name"],["start","Starts","date"],["end","Ends","date"]])+list("periods","Periods",[["name","Name"],["start","Starts","time"],["end","Ends","time"]])+list("rooms","Rooms",[["name","Name"],["cap","Seats","number"]]);
+  } else if(tab==="cls"){
+    h+=termSel+(cls.length?'<div class="tscroll"><table class="mx"><thead><tr><th>Class</th><th>Teacher</th><th>Students</th><th>Term</th><th>Room</th><th>Meets</th></tr></thead><tbody>'+cls.map(c=>{ const s=schOf(c), rm=D.rooms.find(r=>r.id===s.room), over=rm&&+rm.cap&&c.students.length>+rm.cap;
+      return '<tr><td><b>'+esc(c.name)+'</b></td><td>'+esc(sdbTName(c.owner||""))+'</td><td>'+c.students.length+'</td>'+
+       '<td><select class="uin" style="min-width:0;padding:4px 6px" data-schc="'+c.id+'|term" aria-label="Term"><option value="">Every term</option>'+D.terms.map(t=>'<option value="'+t.id+'"'+(s.term===t.id?' selected':'')+'>'+esc(t.name)+'</option>').join("")+'</select></td>'+
+       '<td><select class="uin" style="min-width:0;padding:4px 6px" data-schc="'+c.id+'|room" aria-label="Room"><option value="">No room</option>'+D.rooms.map(r=>'<option value="'+r.id+'"'+(s.room===r.id?' selected':'')+'>'+esc(r.name)+'</option>').join("")+'</select>'+(over?'<br><small style="color:var(--b1)">'+c.students.length+' students, '+rm.cap+' seats</small>':'')+'</td>'+
+       '<td><button class="mini" type="button" data-schopen="'+c.id+'" aria-expanded="'+(SCHD.open===c.id)+'">'+(s.slots.length?pl(s.slots.length,"time")+" a week":"Choose times")+'</button></td></tr>'+
+       (SCHD.open===c.id?'<tr><td colspan="6"><div class="tscroll"><table class="mx sgrid"><thead><tr><th class="sticky">Period</th>'+D.days.map(d=>'<th>'+esc(d)+'</th>').join("")+'</tr></thead><tbody>'+
+         D.periods.map(p=>'<tr><td class="sticky">'+esc(p.name)+'</td>'+D.days.map(d=>{ const sl=d+"|"+p.id, on=s.slots.indexOf(sl)>=0, busy=(C.by[sl]||[]).some(x=>x!==c);
+           return '<td><button type="button" class="pchip" data-schslot="'+c.id+'|'+sl+'" aria-pressed="'+on+'" title="'+(busy?"Another class meets now":"")+'">'+(on?"Meets":busy?"·":"+")+'</button></td>'; }).join("")+'</tr>').join("")+'</tbody></table></div></td></tr>':''); }).join("")+'</tbody></table></div>'
+      :'<div class="card"><p class="note" style="margin:0">No classes yet. Classes appear here as teachers set them up.</p></div>');
+  } else {
+    const who=SCHD.view, owners=[...new Set(cls.map(c=>c.owner||""))], vis=cls.filter(c=>who==="all"||(who.indexOf("r:")===0?schOf(c).room===who.slice(2):clsTeachers(c).indexOf(who.slice(2))>=0));
+    h+='<div class="numrow" style="align-items:end">'+termSel+'<div class="cfield" style="max-width:300px"><label for="schview">Show</label><select class="uin" id="schview" data-schview="1"><option value="all">Whole school</option>'+
+      owners.map(o=>'<option value="t:'+o+'"'+(who==="t:"+o?' selected':'')+'>'+esc(sdbTName(o))+'</option>').join("")+D.rooms.map(r=>'<option value="r:'+r.id+'"'+(who==="r:"+r.id?' selected':'')+'>'+esc(r.name)+'</option>').join("")+'</select></div></div>';
+    if(C.out.length) h+='<div class="card" style="border-left:3px solid var(--b1)"><div class="ulabel">'+C.out.length+(C.out.length===1?" clash":" clashes")+'</div><ul class="note" style="margin:6px 0 0 18px;padding:0">'+C.out.slice(0,12).map(x=>'<li>'+esc(slotLab(x.sl))+': '+esc(x.a.name)+' and '+esc(x.b.name)+'. '+esc(x.why)+'.</li>').join("")+'</ul></div>';
+    h+=schedGrid(vis,term,cset,who.indexOf("t:")!==0);
+  }
+  el.innerHTML=h; countUp(el);
+};
+/* teachers: their own timetable at the top of Classes */
+const _rClassesSch=RENDER.classes;
+RENDER.classes=function(){ _rClassesSch(); if(GB.mode==="loading") return; if(!SCHD.loaded){ schedLoad(); return; }
+  const mine=GB.order.map(id=>GB.cls[id]).filter(c=>c&&schOf(c).slots.length); if(!mine.length) return; const el=$("#v-classes"); if(!el||el.querySelector(".mytt")) return;
+  const D=SCHD.d, today=new Date(), term=(D.terms.find(t=>t.start&&t.end&&t.start<=isoD(today)&&isoD(today)<=t.end)||D.terms[0]).id;
+  el.insertAdjacentHTML("afterbegin",'<details class="ucard mytt" style="margin-bottom:14px"><summary><span class="uh"><b>My timetable</b><span class="note">'+esc((D.terms.find(t=>t.id===term)||{}).name||"")+'</span></span></summary>'+schedGrid(mine,term,null,false)+'</details>'); };
+
+document.addEventListener("click",e=>{ const t=e.target.closest&&e.target.closest("[data-enradd],[data-enrsave],[data-enrcancel],[data-enrcsv],[data-schtab],[data-schday],[data-schaddrow],[data-schrm],[data-schopen],[data-schslot]"); if(!t) return; const d=t.dataset;
+  if(d.enradd){ ENR.add={status:"enrolled",entry:isoD(new Date())}; ENR.msg=""; RENDER["a-enroll"](); const f=$("#enra-first"); if(f) f.focus(); return; }
+  if(d.enrsave) return enrAddSave();
+  if(d.enrcancel){ ENR.add=null; RENDER["a-enroll"](); return; }
+  if(d.enrcsv){ const rows=[["First name","Last name","Student ID","Email","Grade","Homeroom","Status","Entry date","Exit date","Classes"]].concat(enrRows().map(r=>[r.first,r.last,r.sid,r.email,r.grade,r.homeroom,enrLab(r.st),r.entry,r.exit,r.cls.map(c=>c.name).join("; ")])); sisDl("enrollment-register.csv",rows,"enrst"); return; }
+  const D=SCHD.d; if(!D) return;
+  if(d.schtab){ SCHD.tab=d.schtab; return RENDER["a-sched"](); }
+  if(d.schday){ const i=D.days.indexOf(d.schday); if(i>=0){ if(D.days.length>1) D.days.splice(i,1); } else D.days=DAY_ALL.filter(x=>x===d.schday||D.days.indexOf(x)>=0); schedSave(); return RENDER["a-sched"](); }
+  if(d.schaddrow){ const k=d.schaddrow, n=D[k].length+1; D[k].push(k==="terms"?{id:gid("t"),name:"Term "+n,start:"",end:""}:k==="periods"?{id:gid("p"),name:"Period "+n,start:"",end:""}:{id:gid("r"),name:"Room "+n,cap:""}); schedSave(); return RENDER["a-sched"](); }
+  if(d.schrm){ const [k,i]=d.schrm.split("|"); if(k!=="rooms"&&D[k].length<2) return; D[k].splice(+i,1); schedSave(); return RENDER["a-sched"](); }
+  if(d.schopen){ SCHD.open=SCHD.open===d.schopen?null:d.schopen; return RENDER["a-sched"](); }
+  if(d.schslot){ const i=d.schslot.indexOf("|"), c=GB.cls[d.schslot.slice(0,i)], sl=d.schslot.slice(i+1); if(!c) return; const s=schOf(c), j=s.slots.indexOf(sl);
+    if(j>=0) s.slots.splice(j,1); else s.slots.push(sl); saveCls(c.id); return RENDER["a-sched"](); } });
+document.addEventListener("change",e=>{ const t=e.target, d=t.dataset||{};
+  if(d.enrup&&t.files&&t.files[0]){ t.files[0].text().then(enrImport); t.value=""; return; }
+  if(d.enrf){ ENR.f=t.value; return RENDER["a-enroll"](); }
+  if(d.enr){ const [k,f]=d.enr.split("|"), p=enrProf(k); if(f==="status"||f==="entry"||f==="exit"){ p.enr[f]=t.value; if(f==="status"&&(t.value==="withdrawn"||t.value==="graduated")&&!p.enr.exit) p.enr.exit=isoD(new Date()); } else p[f]=t.value.trim(); enrSave(k); if(f==="status") RENDER["a-enroll"](); return; }
+  if(d.enra&&ENR.add){ ENR.add[d.enra]=t.value; return; }
+  const D=SCHD.d; if(!D) return;
+  if(d.schterm){ SCHD.term=t.value; return RENDER["a-sched"](); }
+  if(d.schview){ SCHD.view=t.value; return RENDER["a-sched"](); }
+  if(d.schf){ const [k,i,f]=d.schf.split("|"); if(D[k][+i]){ D[k][+i][f]=t.value; schedSave(); } return; }
+  if(d.schc){ const [cid,f]=d.schc.split("|"), c=GB.cls[cid]; if(!c) return; schOf(c)[f]=t.value; saveCls(cid); return RENDER["a-sched"](); } });
+document.addEventListener("input",e=>{ const t=e.target, d=t.dataset||{};
+  if(d.enrq){ ENR.q=t.value; clearTimeout(ENR.t); ENR.t=setTimeout(()=>{ RENDER["a-enroll"](); const q=$("#enrq"); if(q){ q.focus(); q.setSelectionRange(q.value.length,q.value.length); } },250); return; }
+  if(d.enra&&ENR.add) ENR.add[d.enra]=t.value; });
 
 RENDER.unit=renderUnit;
 
