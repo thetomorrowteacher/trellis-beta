@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="strict-origin-when-cross-origin"><style>:root{box-sizing:border-box}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style></head><body><meta name="trellis-build" content="20261216.1608">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="strict-origin-when-cross-origin"><style>:root{box-sizing:border-box}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style></head><body><meta name="trellis-build" content="20261216.1637">
 <title>Trellis</title>
 <!-- PFLX OS bridge: lets the Master Host run Trellis from PFLX Universal Command (does nothing standalone) -->
 <script src="https://thetomorrowteacher.github.io/tttps-hub/pflx-os.js" async></script>
@@ -5812,7 +5812,7 @@ function ptabBody(c,s,p,t){
       card("Medical log",logForm("medical")+logList(P,"medical"));
   }
   if(t==="fam"){
-    return P.guardians.map((g,i)=>card((g.name||"Parent or guardian "+(i+1))+(g.primary?' <span class="tp form">Primary contact</span>':''),'<div class="numrow">'+pfld(P,"guardians."+i+".name","Name")+pfld(P,"guardians."+i+".rel","Relationship",{ph:"Mother, father, guardian"})+pfld(P,"guardians."+i+".email","Email",{type:"email"})+pfld(P,"guardians."+i+".phone","Phone",{type:"tel"})+pfld(P,"guardians."+i+".lang","Preferred language")+'</div>'+
+    return P.guardians.map((g,i)=>card((g.name||"Parent or guardian "+(i+1))+(g.primary?' <span class="tp form">Primary contact</span>':''),'<div class="numrow">'+pfld(P,"guardians."+i+".name","Name")+pfld(P,"guardians."+i+".rel","Relationship",{ph:"Mother, father, guardian"})+pfld(P,"guardians."+i+".email","Email",{type:"email"})+pfld(P,"guardians."+i+".phone","Phone",{type:"tel"})+pfld(P,"guardians."+i+".lang","Preferred language",{ph:"English, Korean, Mandarin, Thai, Japanese…"})+'</div>'+
        '<div class="nextcta" style="margin-top:6px"><button class="pchip" type="button" data-gbpx="primary:'+i+'" aria-pressed="'+!!g.primary+'">Primary contact</button>'+(g.email?'<a class="mini" href="mailto:'+esc(g.email)+'" style="color:var(--cyan)">Email</a>':'')+'<button class="mini" type="button" data-gbpx="delg:'+i+'" style="color:'+(GBU.delg===i?'var(--b1)':'var(--ink-faint)')+'">'+(GBU.delg===i?"Tap again to remove":"Remove")+'</button></div>')).join("")+
       '<div class="nextcta" style="margin:0 0 14px"><button class="btn" type="button" data-gbpx="addg">Add a parent or guardian</button></div>'+
       card("Family notes",pfld(P,"family","Pickup, custody, communication preferences",{ta:1}))+card("Family contact log",logForm("family")+logList(P,"family"));
@@ -10884,7 +10884,7 @@ document.addEventListener("keydown",e=>{ if(!CIN.on||e.metaKey||e.ctrlKey||e.alt
    Supabase `bridge` schema (bridge.releases, bridge.refresh_runs). Trellis reads them through trellis-host /v1/public/status.
    See suite/PROTOTYPE-SUITE.md. */
 const TRELLIS_VERSION="0.9.0";
-const TRELLIS_BUILD="20261216.1608";   /* stamped by build.py: YYYYMMDD.HHMM (UTC) */
+const TRELLIS_BUILD="20261216.1637";   /* stamped by build.py: YYYYMMDD.HHMM (UTC) */
 const THOST="https://hyxiagexyptzvetqjmnj.supabase.co/functions/v1/trellis-host";
 const SU={st:null,first:true,host:null,run:null,arm:0,armT:0,ban:null,cd:0,cdT:0,t0:Date.now(),poll:0};
 const suBuilt=()=>/^\d{8}\.\d{4}$/.test(TRELLIS_BUILD);
@@ -12407,7 +12407,14 @@ const fdAdmin=()=>portal()==="admin"||(GB.school?authRoles().indexOf("admin")>=0
 const fdMine=p=>!GB.school||!p.by||p.by.id===GB.uid;
 const fdCan=p=>fdAdmin()||fdMine(p);
 const fdPl=(n,a,b)=>n+" "+(n===1?a:b);
-const fdLangs=fam=>[...new Set(Object.values(fam||{}).map(f=>(f.lang||"").trim()).filter(l=>l&&!/^english$/i.test(l)))].sort();
+/* Korean, Mandarin, Thai and Japanese are always offered; any other home language on a guardian's profile is added.
+   Profiles hold free text, so common spellings (in English or the language itself) map to one name. */
+const FD_STD=[["Korean","한국어",/^(korean|한국어|한국말|조선어)$/i],["Mandarin Chinese","中文",/^(mandarin|mandarin chinese|chinese|chinese \(simplified\)|simplified chinese|中文|汉语|漢語|普通话|普通話|华语|國語|国语)$/i],["Thai","ไทย",/^(thai|ไทย|ภาษาไทย)$/i],["Japanese","日本語",/^(japanese|日本語|にほんご)$/i]];
+const fdLangKey=l=>{ l=String(l||"").trim(); const m=FD_STD.find(x=>x[2].test(l)); return m?m[0]:l; };
+const fdLangLabel=L=>{ const m=FD_STD.find(x=>x[0]===L); return m?L+" · "+m[1]:L; };
+const fdLangs=fam=>[...new Set(Object.values(fam||{}).map(f=>fdLangKey(f.lang)).filter(l=>l&&!/^english$/i.test(l)))].sort();
+const fdOffer=fam=>FD_STD.map(x=>x[0]).concat(fdLangs(fam).filter(l=>!FD_STD.some(x=>x[0]===l)));
+const fdLangN=(fam,L)=>Object.values(fam||{}).filter(f=>fdLangKey(f.lang)===L).length;
 
 /* ---------- storage ---------- */
 async function fdLoad(force){
@@ -12481,7 +12488,7 @@ RENDER.feed=function(){
 };
 function fdComposer(d){
   const fld=(id,l,inner,st)=>'<div class="cfield"'+(st?' style="'+st+'"':'')+'><label for="fd-'+id+'">'+l+'</label>'+inner+'</div>', adm=fdAdmin();
-  const r=fdReach(fdTo(d)), langs=fdLangs(r.fam), mine=GB.order.filter(id=>GB.cls[id]), clsIds=adm?gbAll().filter(id=>GB.cls[id]):mine;
+  const r=fdReach(fdTo(d)), langs=fdOffer(r.fam), mine=GB.order.filter(id=>GB.cls[id]), clsIds=adm?gbAll().filter(id=>GB.cls[id]):mine;
   let h='<div class="card fdcomp"><div class="ulabel">'+(d.id?"Edit the post":"New "+FDK[d.kind][0].toLowerCase())+'</div>'+
    '<div class="pillset">'+Object.keys(FDK).map(k=>'<button class="pchip" type="button" data-fdkind="'+k+'" aria-pressed="'+(d.kind===k)+'">'+FDK[k][0]+'</button>').join("")+'</div>'+
    fld("title","Title",'<input class="uin" id="fd-title" data-fdd="title" maxlength="140" value="'+esc(d.title)+'" placeholder="'+(d.kind==="slip"?"Science museum trip, 14 March":d.kind==="alert"?"School closed today: flooding on the main road":d.kind==="event"?"Spring concert":"Welcome back to term 2")+'">')+
@@ -12498,9 +12505,9 @@ function fdComposer(d){
      '<input class="uin" id="fd-kq" data-fdkq="1" autocomplete="off" placeholder="Find a student by name or ID" value="'+esc(d.kq)+'" style="margin-top:6px"><div class="pillset" id="fdkres" style="margin-top:6px">'+(q?pool.filter(x=>d.kids.indexOf(x.k)<0&&(realName(x.s)+" "+(x.s.sid||"")).toLowerCase().indexOf(q)>=0).slice(0,8).map(x=>'<button class="pchip" type="button" data-fdkid="'+esc(x.k)+'">'+esc(realName(x.s))+'</button>').join(""):'')+'</div>'; }
   h+='<p class="note" style="margin:6px 0 0">'+(r.n?'Reaches the families of '+pl(r.n,"student")+' ('+fdPl(r.nf,"email address","email addresses")+').':'Choose who it goes to.')+(r.none?' '+fdPl(r.none,"student has","students have")+' no guardian email on their profile, so their families won’t see it.':'')+'</p></div>';
   /* translations */
-  if(langs.length){ h+='<div class="cfield"><label>Translations, for the home languages of these families</label>'+
+  if(langs.length){ h+='<div class="cfield"><label>Translations</label><p class="uhelp" style="margin:0 0 6px">Families read the language on their guardian profile, and can switch to any translation you add.</p>'+
     (typeof aiReady==="function"&&aiReady()?'<div class="nextcta" style="margin:0 0 6px"><button class="btn quiet" type="button" data-fdai="1"'+(FD.aiBusy?' disabled':'')+'>'+(FD.aiBusy?"Translating…":"Draft translations with Claude")+'</button></div><p class="uhelp">Claude drafts; a person who reads the language should check before you send.</p>':'<p class="uhelp">Paste a checked translation for each language. Families without one see your original.</p>')+
-    langs.map(L=>{ const t=d.tr[L]||{}; return '<details class="fdtr"'+(t.title||t.body?' open':'')+'><summary>'+esc(L)+(t.title||t.body?' · added':'')+'</summary>'+
+    langs.map(L=>{ const t=d.tr[L]||{}; return '<details class="fdtr"'+(t.title||t.body?' open':'')+'><summary>'+esc(fdLangLabel(L))+' <span class="note">· '+(n=>n?fdPl(n,"family","families")+" in this audience":"no families listed yet")(fdLangN(r.fam,L))+(t.title||t.body?' · added':'')+'</span></summary>'+
       '<input class="uin" data-fdtr="'+esc(L)+'|title" maxlength="160" placeholder="Title in '+esc(L)+'" value="'+esc(t.title||"")+'"><textarea class="uin" data-fdtr="'+esc(L)+'|body" rows="3" maxlength="6000" placeholder="Message in '+esc(L)+'">'+esc(t.body||"")+'</textarea></details>'; }).join("")+'</div>'; }
   if(adm) h+='<label class="note" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" data-fdpin="1"'+(d.pin?' checked':'')+'> Keep it at the top of the feed</label>';
   h+='<div class="nextcta"><button class="btn primary" type="button" data-fdsend="1">'+(d.id?"Save changes":"Send to families")+'</button><button class="btn quiet" type="button" data-fdx="1">'+(d.id?"Cancel":"Discard")+'</button></div></div>';
@@ -12553,19 +12560,25 @@ RENDER["p-feed"]=function(){
   const shown=F==="reply"?need:F==="event"?posts.filter(p=>p.kind==="event"&&p.ev&&p.ev.d>=today()):top.concat(rest);
   let h=(live?'':previewBar("parent"))+'<p class="lede">News and requests from school'+(kids.length?' for '+esc(fdAnd(kids)):'')+'.'+(need.length?' '+fdPl(need.length,"form needs","forms need")+' your answer.':'')+'</p>'+
    (FD.famMsg?'<p class="uhelp" role="status">'+esc(FD.famMsg)+'</p>':'')+
-   '<div class="pillset" style="margin:4px 0 10px">'+[["all","Everything"],["reply","Needs my answer"+(need.length?" ("+need.length+")":"")],["event","Coming up"]].map(o=>'<button class="pchip" type="button" data-fdff="'+o[0]+'" aria-pressed="'+(F===o[0])+'">'+o[1]+'</button>').join("")+(live?'<button class="pchip" type="button" data-fdrel="1">Refresh</button>':'')+'</div>';
+   '<div class="pillset" style="margin:4px 0 10px">'+[["all","Everything"],["reply","Needs my answer"+(need.length?" ("+need.length+")":"")],["event","Coming up"]].map(o=>'<button class="pchip" type="button" data-fdff="'+o[0]+'" aria-pressed="'+(F===o[0])+'">'+o[1]+'</button>').join("")+(live?'<button class="pchip" type="button" data-fdrel="1">Refresh</button>':'')+'</div>'+fdLangBar(posts);
   h+=shown.length?shown.map(p=>fdFamCard(p,live)).join(""):'<div class="card"><p class="note" style="margin:0">'+(F==="reply"?"Nothing needs your answer.":F==="event"?"No events coming up.":"Nothing from school yet. News, events and permission slips will appear here.")+'</p></div>';
   if(!live) h+='<p class="uhelp">You’re previewing. Families answer permission slips here after signing in with their email and PIN.</p>';
   el.innerHTML=h;
   if(live) posts.forEach(p=>{ if(!p.reply&&!FD.seen[p.id]){ FD.seen[p.id]=1; api("/v1/family/reply",{method:"POST",body:{post:p.id}}).then(j=>{ p.reply=j.reply; }).catch(()=>{}); } });
 };
+/* the family's reading language: their own choice on this device, else their guardian profile's */
+const fdRL=()=>{ try{ return localStorage.getItem("trellis.fdlang")||""; }catch(e){ return ""; } };
+const fdReadLang=p=>{ const c=fdRL(); if(c==="English") return ""; return c||fdLangKey(p.lang); };
+function fdLangBar(posts){ const have=[...new Set([].concat(...posts.map(p=>Object.keys(p.tr||{}))))]; if(!have.length) return "";
+  const c=fdRL(), opts=[["","My home language"],["English","English"]].concat(FD_STD.map(x=>x[0]).concat(have.filter(l=>!FD_STD.some(x=>x[0]===l))).filter(l=>have.indexOf(l)>=0).map(l=>[l,fdLangLabel(l)]));
+  return '<div class="pillset" style="margin:0 0 10px" role="group" aria-label="Read in">'+'<span class="note" style="align-self:center">Read in</span>'+opts.map(o=>'<button class="pchip" type="button" data-fdrl="'+esc(o[0])+'" aria-pressed="'+(c===o[0])+'">'+esc(o[1])+'</button>').join("")+'</div>'; }
 const fdAnd=a=>a.length<2?(a[0]||""):a.slice(0,-1).join(", ")+" and "+a[a.length-1];
 const fdNeeds=p=>p.kind==="slip"&&!(p.slip&&p.slip.due&&p.slip.due<today())&&(p.mine||[]).some(x=>!(p.reply&&p.reply.ans&&p.reply.ans[x.k]));
 function fdFamCard(p,live){
-  const K=FDK[p.kind]||FDK.news, L=p.lang, T=L&&p.tr&&p.tr[L], useT=T&&!FD.orig[p.id], title=useT&&T.title?T.title:p.title, body=useT&&T.body?T.body:p.body;
+  const K=FDK[p.kind]||FDK.news, L=fdReadLang(p), T=L&&p.tr&&p.tr[L], useT=T&&!FD.orig[p.id], title=useT&&T.title?T.title:p.title, body=useT&&T.body?T.body:p.body;
   let h='<div class="card fdpost'+(p.kind==="alert"?" alert":"")+'"><span class="statepill '+K[1]+'">'+K[0]+'</span>'+(p.pin?' <span class="chip">Pinned</span>':'')+
    '<h3 class="fdh">'+esc(title||"")+'</h3><p class="note" style="margin:0">'+[(p.by&&p.by.name)||"School",fmtD(p.at),p.toLabel].filter(Boolean).map(esc).join(" · ")+
-   (T?' · <button type="button" class="linkbtn" data-fdorig="'+esc(p.id)+'">'+(useT?"Show the original":"Show in "+esc(L))+'</button>':'')+'</p>';
+   (T?' · <button type="button" class="linkbtn" data-fdorig="'+esc(p.id)+'">'+(useT?"Show the original":"Show in "+esc(fdLangLabel(L)))+'</button>':'')+'</p>';
   if(p.ev&&p.ev.d) h+='<p class="fdwhen">'+esc(fdWhen(p.ev))+' · <button type="button" class="linkbtn" data-fdics="'+esc(p.id)+'">Add to my calendar</button></p>';
   h+='<p class="fdbody">'+esc(body||"")+'</p>';
   if(p.kind==="slip"){ const closed=p.slip&&p.slip.due&&p.slip.due<today(), R=p.reply||{ans:{}}, pend=FD.ans[p.id]||{};
@@ -12583,6 +12596,7 @@ function fdFamCard(p,live){
 document.addEventListener("click",async e=>{ const t=e.target; if(!t.closest) return; let b;
   if(S.view==="p-feed"){
     if((b=t.closest("[data-fdff]"))){ FD.famF=b.dataset.fdff; return RENDER["p-feed"](); }
+    if((b=t.closest("[data-fdrl]"))){ try{ b.dataset.fdrl?localStorage.setItem("trellis.fdlang",b.dataset.fdrl):localStorage.removeItem("trellis.fdlang"); }catch(x){} FD.orig={}; return RENDER["p-feed"](); }
     if(t.closest("[data-fdrel]")){ FD.fam=null; return fdFamLoad(true); }
     if((b=t.closest("[data-fdorig]"))){ const id=b.dataset.fdorig; FD.orig[id]=!FD.orig[id]; return RENDER["p-feed"](); }
     if((b=t.closest("[data-fdics]"))){ const p=(fdFamPosts()||[]).find(z=>z.id===b.dataset.fdics); if(!p||!p.ev) return; const dl=await useCap("downloads");
@@ -12616,12 +12630,12 @@ async function fdSend(){ const D=FD.draft; if(!D) return; const to=fdTo(D), titl
   if(!(to.all||to.grades.length||to.classes.length||to.kids.length)){ FD.msg="Choose who it goes to."; return fdStat(); }
   if(D.kind==="event"&&!D.ev.d){ FD.msg="Add the event’s date."; return fdStat(); }
   const r=fdReach(to); if(!r.nf&&!GB.school){ FD.msg="None of these students has a guardian email on their profile yet, so no family would see it."; return fdStat(); }
-  const langs=fdLangs(r.fam), tr={}; langs.forEach(L=>{ const x=D.tr[L]; if(x&&(x.title||x.body)) tr[L]={title:(x.title||"").trim(),body:(x.body||"").trim()}; });
+  const langs=fdOffer(r.fam), tr={}; langs.forEach(L=>{ const x=D.tr[L]; if(x&&(x.title||x.body)) tr[L]={title:(x.title||"").trim(),body:(x.body||"").trim()}; });
   const post={v:1,id:D.id||gid("fp"),kind:D.kind,title:title.slice(0,140),body:D.body.trim().slice(0,4000),ev:D.kind==="event"?Object.assign({},D.ev):null,slip:D.kind==="slip"?{q:D.slip.q.trim()||"I give permission for my child to take part.",due:D.slip.due}:null,tr,to,toLabel:fdToLabel(D).slice(0,160),pin:!!D.pin};
   if(await fdSave(post)){ FD.draft=null; FD.msg=(D.id?"Saved. ":"Sent. ")+(FD.posts[post.id]&&FD.posts[post.id].nf!=null?fdPl(FD.posts[post.id].nf,"family","families")+" will see it in School news.":""); RENDER.feed(); } }
-async function fdTranslate(){ const D=FD.draft; if(!D||FD.aiBusy||!(typeof aiReady==="function"&&aiReady())) return; const langs=fdLangs(fdReach(fdTo(D)).fam); if(!langs.length) return;
+async function fdTranslate(){ const D=FD.draft; if(!D||FD.aiBusy||!(typeof aiReady==="function"&&aiReady())) return; const langs=fdOffer(fdReach(fdTo(D)).fam); if(!langs.length) return;
   FD.aiBusy=true; RENDER.feed();
-  try{ const out=await sampleFn.json("Translate this message from a school to families. Keep the meaning, names, dates and times exactly; use a warm, plain register a parent would expect from their child's school. Return JSON: an object whose keys are exactly "+JSON.stringify(langs)+" and whose values are {\"title\":string,\"body\":string}.\n\nTitle: "+D.title+"\n\nMessage:\n"+D.body+(D.kind==="slip"&&D.slip.q?"\n\n(The form asks: "+D.slip.q+")":""),{cache:false});
+  try{ const out=await sampleFn.json("Translate this message from a school to families. Keep the meaning, names, dates and times exactly; use a warm, plain register a parent would expect from their child's school. Return JSON: an object whose keys are exactly "+JSON.stringify(langs)+" and whose values are {\"title\":string,\"body\":string}. \"Mandarin Chinese\" means Simplified Chinese characters; write Korean in Hangul, Japanese in standard Japanese script and Thai in Thai script.\n\nTitle: "+D.title+"\n\nMessage:\n"+D.body+(D.kind==="slip"&&D.slip.q?"\n\n(The form asks: "+D.slip.q+")":""),{cache:false});
     langs.forEach(L=>{ const x=out&&out[L]; if(x&&(x.title||x.body)) D.tr[L]={title:String(x.title||"").slice(0,160),body:String(x.body||"").slice(0,6000)}; }); FD.msg="Drafted. Ask someone who reads each language to check it before you send.";
   }catch(e){ FD.msg=typeof aiErr==="function"?aiErr(e):"Claude couldn’t translate just now."; }
   FD.aiBusy=false; RENDER.feed(); }
