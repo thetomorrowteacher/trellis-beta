@@ -1,7 +1,7 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><script src="https://hub.thetomorrowteacher.org/sso.js" data-app="trellis"></script><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="strict-origin-when-cross-origin"><style>:root{box-sizing:border-box}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style></head><body><meta name="trellis-build" content="20261215.0444">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="strict-origin-when-cross-origin"><style>:root{box-sizing:border-box}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style></head><body><meta name="trellis-build" content="20261216.1608">
 <title>Trellis</title>
 <!-- PFLX OS bridge: lets the Master Host run Trellis from PFLX Universal Command (does nothing standalone) -->
-<script src="https://hub.thetomorrowteacher.org/pflx-os.js" async></script>
+<script src="https://thetomorrowteacher.github.io/tttps-hub/pflx-os.js" async></script>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@500;600;700;800&family=Barlow:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
@@ -2364,6 +2364,19 @@ table.ewst tr.sel td{background:color-mix(in srgb,var(--cyan) 9%,transparent)}
 .ewst .statepill{white-space:nowrap}
 .ewplan a{color:var(--cyan)}
 .ewpanel .gsh .nextcta{flex-wrap:nowrap;align-items:center}
+/* family feed */
+.fdpost .fdh{margin:6px 0 2px;font-size:1.05rem}
+.fdpost .fdbody{white-space:pre-wrap;margin:8px 0 0;color:var(--ink)}
+.fdpost .fdwhen{margin:8px 0 0;font-weight:600;color:var(--ink)}
+.fdpost.alert{border-left:4px solid var(--b1)}
+.fdpost a,.fdpost .linkbtn{color:var(--cyan)}
+.fdslip{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.fdkid{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0}
+.fdcomp .cfield{margin-top:10px}
+.fdtr{margin:4px 0}.fdtr summary{cursor:pointer;font-size:.9rem}.fdtr .uin{margin-top:6px}
+.fdpost .gsh .nextcta{flex-wrap:nowrap}
+.fdpost{margin-bottom:12px}
+.fdpost .fdact{margin:10px 0 0;align-items:center}
 
 </style>
 
@@ -4834,6 +4847,7 @@ async function gbInit(){
   let uid=null; try{ uid=user?await user.id():null; }catch(e){}
   if(!db||!uid){ GB.mode="memory"; GB.msg=""; gbAfterLoad(); return; }
   GB.db=db; GB.uid=uid; GB.base="data/users/"+uid;
+  if(typeof fdFamOnly==="function"&&fdFamOnly()){ GB.mode="memory"; GB.msg=""; gbAfterLoad(); return; } /* a family signed in: their feed comes from /v1/family, not the school record */
   if(typeof db.doc("x/y").setIf==="function"){ try{ await sdbLoad(db,uid); GB.mode="db"; (GB.later||[]).forEach(a=>gbQueue(a[0],a[1],a[2])); GB.later=[]; }catch(e){ GB.mode="memory"; GB.msg="Trellis couldn't reach your school's records just now. Anything you do here lasts only for this visit. Reload to try again."; } gbAfterLoad(); return; }
   try{
     const all=await db.collection(GB.base).get();
@@ -10870,7 +10884,7 @@ document.addEventListener("keydown",e=>{ if(!CIN.on||e.metaKey||e.ctrlKey||e.alt
    Supabase `bridge` schema (bridge.releases, bridge.refresh_runs). Trellis reads them through trellis-host /v1/public/status.
    See suite/PROTOTYPE-SUITE.md. */
 const TRELLIS_VERSION="0.9.0";
-const TRELLIS_BUILD="20261215.0444";   /* stamped by build.py: YYYYMMDD.HHMM (UTC) */
+const TRELLIS_BUILD="20261216.1608";   /* stamped by build.py: YYYYMMDD.HHMM (UTC) */
 const THOST="https://hyxiagexyptzvetqjmnj.supabase.co/functions/v1/trellis-host";
 const SU={st:null,first:true,host:null,run:null,arm:0,armT:0,ban:null,cd:0,cdT:0,t0:Date.now(),poll:0};
 const suBuilt=()=>/^\d{8}\.\d{4}$/.test(TRELLIS_BUILD);
@@ -11399,7 +11413,7 @@ document.addEventListener("change",async e=>{ const t=e.target; if(!t.matches) r
 const clone=x=>JSON.parse(JSON.stringify(x));
 const gbAll=()=>GB.sch&&GB.sch.length?GB.order.concat(GB.sch):GB.order;
 /* the classes a page should cover: the whole school in the Administrator portal, your own classes elsewhere */
-const gbIds=()=>portal()==="admin"?gbAll():GB.order;
+const gbIds=()=>portal()==="teacher"?GB.order:gbAll(); /* administrators previewing the student and parent portals see the whole school */
 const sdbKey=(kind,cid,aid)=>kind==="cls"?"cls:"+cid:kind==="prof"?"prof:"+aid:"work:"+cid+":"+aid;
 const sdbNorm=(kind,d)=>kind==="cls"?normCls(clone(d)):kind==="prof"?normProf(clone(d)):clone(d);
 
@@ -12375,6 +12389,253 @@ document.addEventListener("change",e=>{ const t=e.target; if(!t.matches) return;
 document.addEventListener("toggle",e=>{ const t=e.target; if(t&&t.matches&&t.matches("[data-ewcfgd]")) EW.cfgOpen=t.open; },true);
 /* load plans in the background once the school record is in, so the bell can show what is due */
 (function wait(n){ if(GB.mode&&GB.mode!=="loading"&&GB.db&&(GB.mode==="db"||GB.mode==="readonly")){ supLoad(); return; } if(n<40) setTimeout(()=>wait(n+1),1500); })(0);
+
+/* =================== Family feed: news, events, permission slips and alerts for families ===================
+   Staff post to the whole school or to grades (administrators), or to their own classes or one family (teachers).
+   school/feed/<post id> = {kind: news|event|slip|alert, title, body, ev:{d,t1,t2,place}, slip:{q,due}, tr:{language:{title,body}},
+   to:{all,grades[],classes[],kids[]}, toLabel, pin, by, at, edited, fam:{email:{kids:[{k,n}],lang}}, aud:[email], n, nf}.
+   trellis-api v7 decides who a post reaches from the rosters and the guardians' emails on student profiles, and only the
+   author and administrators see that list. Families read their feed at /v1/family and answer permission slips at
+   /v1/family/reply (school/feedr/<post id>~<hash>). Translations are written (or drafted with Claude, then checked) by staff,
+   one for each home language among the families a post reaches; a family sees its own language and can switch to the original. */
+PI.news='<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>';
+const FDK={news:["News","ok"],event:["Event","mid"],slip:["Permission slip","mid"],alert:["Alert","no"]};
+const FD={posts:{},rep:{},loaded:false,busy:false,msg:"",f:"all",draft:null,open:"",fam:null,famBusy:false,famMsg:"",famF:"all",orig:{},ans:{},note:{},seen:{},local:null,aiBusy:false};
+const fdLive=()=>!!(AUTH.st&&AUTH.st.api&&AUTH.st.token&&AUTH.st.via==="parent");
+function fdFamOnly(){ return fdLive()&&!(AUTH.st.roles||[]).some(r=>r==="admin"||r==="educator"); }
+const fdAdmin=()=>portal()==="admin"||(GB.school?authRoles().indexOf("admin")>=0:true);
+const fdMine=p=>!GB.school||!p.by||p.by.id===GB.uid;
+const fdCan=p=>fdAdmin()||fdMine(p);
+const fdPl=(n,a,b)=>n+" "+(n===1?a:b);
+const fdLangs=fam=>[...new Set(Object.values(fam||{}).map(f=>(f.lang||"").trim()).filter(l=>l&&!/^english$/i.test(l)))].sort();
+
+/* ---------- storage ---------- */
+async function fdLoad(force){
+  if((FD.loaded&&!force)||FD.busy||GB.mode==="loading") return; FD.busy=true;
+  try{
+    if(GB.school&&GB.db){ const col=await GB.db.collection("school/feed").get(); const P={}; col.docs.forEach(d=>{ const b=d.data(); if(b) P[d.id]=Object.assign(clone(b),{id:d.id}); }); FD.posts=P;
+      const R={}; try{ const rc=await GB.db.collection("school/feedr").get(); rc.docs.forEach(d=>{ const b=d.data(); if(b&&b.post) (R[b.post]||(R[b.post]=[])).push(b); }); }catch(e){} FD.rep=R; }
+    else if(GB.db&&(GB.mode==="db"||GB.mode==="readonly")){ const x=await GB.db.doc(GB.base+"/gbfeed").get(); const b=x.exists?clone(x.data()):{}; FD.posts=b.posts||{}; FD.rep=b.r||{}; }
+    FD.msg="";
+  }catch(e){ FD.msg="The family feed couldn’t load just now. Reload to try again."; }
+  FD.loaded=true; FD.busy=false; if(/^(feed|p-feed)$/.test(S.view)&&RENDER[S.view]) RENDER[S.view]();
+}
+async function fdLocalSave(){ if(!(GB.db&&GB.mode==="db")) return; try{ await GB.db.doc(GB.base+"/gbfeed").set({v:1,posts:FD.posts,r:FD.rep}); }catch(e){ FD.msg="That didn’t save. Try again."; } }
+/* who a post reaches, worked out on this page (the server does the same when it saves to the school record) */
+function fdReach(to){
+  const fam={}, pick=new Set();
+  allStudents().forEach(x=>{ const p=GB.prof[x.k]||PEMPTY, g=p.grade||"", gs=x.cls.map(c=>c.grade).filter(Boolean);
+    if(to.all||(to.grades.length&&(g?to.grades.indexOf(g)>=0:gs.some(z=>to.grades.indexOf(z)>=0)))||x.cls.some(c=>to.classes.indexOf(c.id)>=0)||to.kids.indexOf(x.k)>=0) pick.add(x.k); });
+  pick.forEach(k=>{ const x=allStudents().find(z=>z.k===k), p=GB.prof[k]||PEMPTY;
+    (p.guardians||[]).forEach(g=>{ const em=String(g.email||"").trim().toLowerCase(); if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) return;
+      const f=fam[em]||(fam[em]={kids:[],lang:""}); if(!f.kids.some(z=>z.k===k)) f.kids.push({k,n:p.pref||(x&&x.s.first)||"Your child"}); if(!f.lang&&g.lang) f.lang=g.lang; }); });
+  const got=new Set(); Object.values(fam).forEach(f=>f.kids.forEach(z=>got.add(z.k)));
+  return {fam,n:pick.size,nf:Object.keys(fam).length,none:pick.size-got.size};
+}
+async function fdSave(post){
+  FD.msg="Sending…"; fdStat();
+  try{
+    if(GB.school&&GB.db){ await GB.db.doc("school/feed/"+post.id).set(post); const x=await GB.db.doc("school/feed/"+post.id).get(); if(x.exists) FD.posts[post.id]=Object.assign(clone(x.data()),{id:post.id}); }
+    else { const old=FD.posts[post.id], r=fdReach(post.to); FD.posts[post.id]=Object.assign(post,{by:(old&&old.by)||{id:GB.uid||"me",name:(AUTH.st&&AUTH.st.name)||"You"},at:(old&&old.at)||Date.now(),edited:old?Date.now():0,fam:r.fam,aud:Object.keys(r.fam),n:r.n,nf:r.nf}); await fdLocalSave(); }
+    FD.msg=""; return true;
+  }catch(e){ FD.msg=e&&e.code==="invalid_argument"?"You can post only to your own classes and students. Administrators post to the whole school and to grades.":"The post didn’t send. Check your connection and try again."; fdStat(); return false; }
+}
+async function fdDelete(id){
+  try{ if(GB.school&&GB.db) await GB.db.doc("school/feed/"+id).delete(); delete FD.posts[id]; delete FD.rep[id]; if(!GB.school) await fdLocalSave(); FD.msg="Post deleted."; }
+  catch(e){ FD.msg="That post couldn’t be deleted."; }
+  RENDER.feed();
+}
+function fdStat(){ const s=$("#fdst"); if(s) s.textContent=FD.msg; }
+
+/* ---------- the page for staff ---------- */
+VIEWS.feed={t:"Family feed",g:"Students",k:"feed"};
+VIEWS["p-feed"]={t:"School news",g:"Trellis",k:"p-feed"};
+["feed","p-feed"].forEach(v=>{ if(!document.getElementById("v-"+v)){ const sct=document.createElement("section"); sct.className="view"; sct.id="v-"+v; sct.hidden=true; $("#main .page").appendChild(sct); } });
+(function(){ const A=PORTALS.admin.nav, i=A.findIndex(x=>x[0]==="ews"); if(!A.some(x=>x[0]==="feed")) A.splice(i>=0?i+1:A.length,0,["feed","Family feed","news"]); PV.feed=["Family feed"];
+  const P=PORTALS.parent.nav; if(!P.some(x=>x[0]==="p-feed")) P.splice(1,0,["p-feed","School news","news"]); PV["p-feed"]=["School news"];
+  const d=document.querySelector('.sitem[data-nav="ews"]')||document.querySelector('.sitem[data-nav="directory"]'); if(d&&!document.querySelector('.sitem[data-nav="feed"]')){ const b=document.createElement("button"); b.className="sitem"; b.type="button"; b.dataset.nav="feed"; b.dataset.key="feed"; b.innerHTML=SVGI(PI.news)+'Family feed'; d.after(b); } })();
+
+function fdNew(kind){ const cls=GB.order.filter(id=>GB.cls[id]); return {id:"",kind:kind||"news",title:"",body:"",ev:{d:"",t1:"",t2:"",place:""},slip:{q:"",due:addDays(today(),7)},mode:fdAdmin()?"school":"classes",grades:[],classes:cls.length===1?cls.slice():[],kids:[],tr:{},pin:false,kq:""}; }
+function fdTo(d){ return {all:d.mode==="school",grades:d.mode==="grades"?d.grades.slice():[],classes:d.mode==="classes"?d.classes.slice():[],kids:d.mode==="family"?d.kids.slice():[]}; }
+function fdToLabel(d){ if(d.mode==="school") return "Whole school";
+  if(d.mode==="grades") return d.grades.length?(d.grades.length===1?"Grade ":"Grades ")+d.grades.join(", "):"";
+  if(d.mode==="classes") return d.classes.map(id=>GB.cls[id]&&GB.cls[id].name).filter(Boolean).join(", ");
+  return d.kids.map(k=>{ const x=allStudents().find(z=>z.k===k); return x?"Family of "+realName(x.s):""; }).filter(Boolean).join(", "); }
+function fdEdit(p){ const to=p.to||{}; return {id:p.id,kind:p.kind,title:p.title||"",body:p.body||"",ev:Object.assign({d:"",t1:"",t2:"",place:""},p.ev||{}),slip:Object.assign({q:"",due:""},p.slip||{}),
+  mode:to.all?"school":(to.grades||[]).length?"grades":(to.kids||[]).length?"family":"classes",grades:(to.grades||[]).slice(),classes:(to.classes||[]).slice(),kids:(to.kids||[]).slice(),tr:clone(p.tr||{}),pin:!!p.pin,kq:""}; }
+
+RENDER.feed=function(){
+  const el=$("#v-feed"); if(GB.mode==="loading"){ el.innerHTML='<div class="card"><p class="note" style="margin:0">Loading…</p></div>'; return; }
+  if(!FD.loaded) fdLoad();
+  const all=Object.values(FD.posts).sort((a,b)=>(b.pin?1:0)-(a.pin?1:0)||(b.at||0)-(a.at||0));
+  const open=all.filter(p=>p.kind==="slip"&&fdCan(p)&&fdTally(p).wait.length&&!(p.slip&&p.slip.due&&p.slip.due<today()));
+  const F=FD.f, list=all.filter(p=>F==="mine"?fdMine(p):F==="slip"?p.kind==="slip":F==="event"?p.kind==="event":F==="alert"?p.kind==="alert":true);
+  let h='<p class="lede">News, events, permission slips and alerts for families, in one feed. Each family sees only what is sent to their children, in their home language when you add a translation.</p>'+
+   '<div class="gtiles">'+tileN(all.length,"Posts",'data-fdf="all"')+tileN(all.filter(fdMine).length,"Mine",'data-fdf="mine"')+tileN(open.length,"Slips waiting on replies",'data-fdf="slip"',open.length?"warn":"")+tileN(all.filter(p=>p.kind==="event"&&p.ev&&p.ev.d>=today()).length,"Events coming up",'data-fdf="event"')+'</div>'+
+   '<div class="nextcta">'+Object.keys(FDK).map(k=>'<button class="btn'+(k==="news"?" primary":"")+'" type="button" data-fdnew="'+k+'">'+(k==="news"?"New post":k==="event"?"New event":k==="slip"?"New permission slip":"New alert")+'</button>').join("")+'</div>'+
+   '<p class="uhelp" id="fdst" role="status">'+esc(FD.msg)+'</p>';
+  if(FD.draft) h+=fdComposer(FD.draft);
+  h+='<div class="pillset" style="margin:12px 0 8px">'+[["all","Everything"],["mine","Mine"],["slip","Permission slips"],["event","Events"],["alert","Alerts"]].map(o=>'<button class="pchip" type="button" data-fdf="'+o[0]+'" aria-pressed="'+(F===o[0])+'">'+o[1]+'</button>').join("")+'</div>';
+  h+=list.length?list.map(fdStaffCard).join(""):'<div class="card"><p class="note" style="margin:0">'+(all.length?"Nothing here.":"Nothing posted yet. Start with a welcome note, an upcoming event or a permission slip.")+'</p></div>';
+  el.innerHTML=h; countUp(el);
+};
+function fdComposer(d){
+  const fld=(id,l,inner,st)=>'<div class="cfield"'+(st?' style="'+st+'"':'')+'><label for="fd-'+id+'">'+l+'</label>'+inner+'</div>', adm=fdAdmin();
+  const r=fdReach(fdTo(d)), langs=fdLangs(r.fam), mine=GB.order.filter(id=>GB.cls[id]), clsIds=adm?gbAll().filter(id=>GB.cls[id]):mine;
+  let h='<div class="card fdcomp"><div class="ulabel">'+(d.id?"Edit the post":"New "+FDK[d.kind][0].toLowerCase())+'</div>'+
+   '<div class="pillset">'+Object.keys(FDK).map(k=>'<button class="pchip" type="button" data-fdkind="'+k+'" aria-pressed="'+(d.kind===k)+'">'+FDK[k][0]+'</button>').join("")+'</div>'+
+   fld("title","Title",'<input class="uin" id="fd-title" data-fdd="title" maxlength="140" value="'+esc(d.title)+'" placeholder="'+(d.kind==="slip"?"Science museum trip, 14 March":d.kind==="alert"?"School closed today: flooding on the main road":d.kind==="event"?"Spring concert":"Welcome back to term 2")+'">')+
+   fld("body","Message",'<textarea class="uin" id="fd-body" data-fdd="body" rows="5" maxlength="4000">'+esc(d.body)+'</textarea>');
+  if(d.kind==="event") h+='<div class="numrow">'+fld("evd","Date",'<input class="uin" type="date" id="fd-evd" data-fdev="d" value="'+esc(d.ev.d)+'">')+fld("evt1","Starts",'<input class="uin" type="time" id="fd-evt1" data-fdev="t1" value="'+esc(d.ev.t1)+'">')+fld("evt2","Ends",'<input class="uin" type="time" id="fd-evt2" data-fdev="t2" value="'+esc(d.ev.t2)+'">')+fld("evp","Where",'<input class="uin" id="fd-evp" data-fdev="place" maxlength="120" value="'+esc(d.ev.place)+'">')+'</div>';
+  if(d.kind==="slip") h+='<div class="numrow">'+fld("slq","What families agree to",'<input class="uin" id="fd-slq" data-fdsl="q" maxlength="300" value="'+esc(d.slip.q)+'" placeholder="I give permission for my child to go on this trip.">')+fld("sld","Reply by",'<input class="uin" type="date" id="fd-sld" data-fdsl="due" value="'+esc(d.slip.due)+'">',"max-width:180px")+'</div><p class="uhelp">Each family answers yes or no for each of their children on the trip list, and can add a note.</p>';
+  /* audience */
+  const modes=(adm?[["school","Whole school"],["grades","Grades"]]:[]).concat([["classes",adm?"Classes":"My classes"],["family","One family"]]);
+  h+='<div class="cfield"><label>Who it goes to</label><div class="pillset">'+modes.map(m=>'<button class="pchip" type="button" data-fdmode="'+m[0]+'" aria-pressed="'+(d.mode===m[0])+'">'+m[1]+'</button>').join("")+'</div>';
+  if(d.mode==="grades") h+='<div class="pillset" style="margin-top:6px">'+GRADES.map(g=>'<button class="pchip" type="button" data-fdgr="'+g+'" aria-pressed="'+(d.grades.indexOf(g)>=0)+'">'+g+'</button>').join("")+'</div>';
+  if(d.mode==="classes") h+=clsIds.length?'<div class="pillset" style="margin-top:6px">'+clsIds.map(id=>'<button class="pchip" type="button" data-fdcl="'+id+'" aria-pressed="'+(d.classes.indexOf(id)>=0)+'">'+esc(GB.cls[id].name)+'</button>').join("")+'</div>':'<p class="uhelp">You have no classes yet.</p>';
+  if(d.mode==="family"){ const q=d.kq.trim().toLowerCase(), pool=allStudents().filter(x=>adm||x.cls.some(c=>mine.indexOf(c.id)>=0));
+    h+='<div class="pillset" style="margin-top:6px">'+d.kids.map(k=>{ const x=pool.find(z=>z.k===k); return '<button class="pchip" type="button" data-fdkid="'+esc(k)+'" aria-pressed="true">'+esc(x?realName(x.s):k)+' ×</button>'; }).join("")+'</div>'+
+     '<input class="uin" id="fd-kq" data-fdkq="1" autocomplete="off" placeholder="Find a student by name or ID" value="'+esc(d.kq)+'" style="margin-top:6px"><div class="pillset" id="fdkres" style="margin-top:6px">'+(q?pool.filter(x=>d.kids.indexOf(x.k)<0&&(realName(x.s)+" "+(x.s.sid||"")).toLowerCase().indexOf(q)>=0).slice(0,8).map(x=>'<button class="pchip" type="button" data-fdkid="'+esc(x.k)+'">'+esc(realName(x.s))+'</button>').join(""):'')+'</div>'; }
+  h+='<p class="note" style="margin:6px 0 0">'+(r.n?'Reaches the families of '+pl(r.n,"student")+' ('+fdPl(r.nf,"email address","email addresses")+').':'Choose who it goes to.')+(r.none?' '+fdPl(r.none,"student has","students have")+' no guardian email on their profile, so their families won’t see it.':'')+'</p></div>';
+  /* translations */
+  if(langs.length){ h+='<div class="cfield"><label>Translations, for the home languages of these families</label>'+
+    (typeof aiReady==="function"&&aiReady()?'<div class="nextcta" style="margin:0 0 6px"><button class="btn quiet" type="button" data-fdai="1"'+(FD.aiBusy?' disabled':'')+'>'+(FD.aiBusy?"Translating…":"Draft translations with Claude")+'</button></div><p class="uhelp">Claude drafts; a person who reads the language should check before you send.</p>':'<p class="uhelp">Paste a checked translation for each language. Families without one see your original.</p>')+
+    langs.map(L=>{ const t=d.tr[L]||{}; return '<details class="fdtr"'+(t.title||t.body?' open':'')+'><summary>'+esc(L)+(t.title||t.body?' · added':'')+'</summary>'+
+      '<input class="uin" data-fdtr="'+esc(L)+'|title" maxlength="160" placeholder="Title in '+esc(L)+'" value="'+esc(t.title||"")+'"><textarea class="uin" data-fdtr="'+esc(L)+'|body" rows="3" maxlength="6000" placeholder="Message in '+esc(L)+'">'+esc(t.body||"")+'</textarea></details>'; }).join("")+'</div>'; }
+  if(adm) h+='<label class="note" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" data-fdpin="1"'+(d.pin?' checked':'')+'> Keep it at the top of the feed</label>';
+  h+='<div class="nextcta"><button class="btn primary" type="button" data-fdsend="1">'+(d.id?"Save changes":"Send to families")+'</button><button class="btn quiet" type="button" data-fdx="1">'+(d.id?"Cancel":"Discard")+'</button></div></div>';
+  return h;
+}
+/* permission-slip replies: the latest answer for each child, from any of their guardians */
+function fdTally(p){ const kids={}; Object.values(p.fam||{}).forEach(f=>f.kids.forEach(x=>{ kids[x.k]=kids[x.k]||{k:x.k,n:x.n,a:"",by:"",at:0}; }));
+  (FD.rep[p.id]||[]).forEach(r=>Object.keys(r.ans||{}).forEach(k=>{ const o=kids[k]; if(o&&(r.at||0)>=o.at){ o.a=r.ans[k]; o.by=r.name||""; o.at=r.at||0; o.note=r.note||""; } }));
+  const L=Object.values(kids); return {L,yes:L.filter(o=>o.a==="yes"),no:L.filter(o=>o.a==="no"),wait:L.filter(o=>!o.a)}; }
+function fdKidName(k,n){ const x=allStudents().find(z=>z.k===k); return x?realName(x.s):(n||"Student"); }
+function fdStaffCard(p){
+  const K=FDK[p.kind]||FDK.news, can=fdCan(p), seen=(FD.rep[p.id]||[]).filter(r=>r.seen).length, langs=Object.keys(p.tr||{});
+  const meta=[(p.by&&p.by.name)||"Staff",fmtD(p.at)+(p.edited?" (edited)":""),p.toLabel,p.nf!=null?fdPl(p.nf||0,"family","families")+(can&&p.nf?", "+seen+" opened":""):"",langs.length?"also in "+langs.join(", "):""].filter(Boolean);
+  let h='<div class="card fdpost'+(p.kind==="alert"?" alert":"")+'"><span class="statepill '+K[1]+'">'+K[0]+'</span>'+(p.pin?' <span class="chip">Pinned</span>':'')+'<h3 class="fdh">'+esc(p.title||"(No title)")+'</h3>'+
+   '<p class="note" style="margin:0">'+meta.map(esc).join(" · ")+'</p>';
+  if(p.ev&&p.ev.d) h+='<p class="fdwhen">'+esc(fdWhen(p.ev))+'</p>';
+  h+='<p class="fdbody">'+esc(p.body||"")+'</p>';
+  if(p.kind==="slip"&&can){ const T=fdTally(p), closed=p.slip&&p.slip.due&&p.slip.due<today();
+    h+='<div class="fdslip"><p style="margin:0 0 6px"><b>'+esc((p.slip&&p.slip.q)||"Permission")+'</b>'+(p.slip&&p.slip.due?' <span class="note">· '+(closed?"closed ":"reply by ")+esc(fmtDue(p.slip.due))+'</span>':'')+'</p>'+
+     '<div class="gtiles">'+tileN(T.yes.length,"Yes")+tileN(T.no.length,"No",'',T.no.length?"warn":"")+tileN(T.wait.length,"Waiting",'',T.wait.length&&!closed?"hot":"")+'</div>'+
+     '<details'+(FD.open===p.id?' open':'')+' data-fdopen="'+esc(p.id)+'"><summary class="note">Every student</summary><table class="mx"><thead><tr><th>Student</th><th>Answer</th><th>From</th></tr></thead><tbody>'+
+      T.L.sort((a,b)=>fdKidName(a.k,a.n).localeCompare(fdKidName(b.k,b.n))).map(o=>'<tr><td>'+esc(stuName({first:fdKidName(o.k,o.n),last:""}))+'</td><td>'+(o.a?'<span class="statepill '+(o.a==="yes"?"ok":"no")+'">'+(o.a==="yes"?"Yes":"No")+'</span>':'<span class="note">Waiting</span>')+'</td><td>'+esc(o.by)+(o.note?'<br><small class="note">“'+esc(o.note)+'”</small>':'')+'</td></tr>').join("")+'</tbody></table></details>';
+    const wm=fdRemind(p,T); if(wm&&!closed) h+='<p class="note" style="margin:6px 0 0"><a href="'+wm+'">Email the families still to answer</a> (their addresses go in Bcc)</p>';
+    h+='</div>'; }
+  if(can) h+='<div class="nextcta fdact"><button class="btn quiet" type="button" data-fdedit="'+esc(p.id)+'">Edit</button><button class="btn quiet" type="button" data-fddel="'+esc(p.id)+'">'+(FD.del===p.id?"Yes, delete it":"Delete")+'</button>'+(FD.del===p.id?'<span class="note">Families will no longer see it.</span>':'')+'</div>';
+  return h+'</div>';
+}
+function fdRemind(p,T){ const w=new Set(T.wait.map(o=>o.k)), to=Object.keys(p.fam||{}).filter(em=>p.fam[em].kids.some(x=>w.has(x.k))); if(!to.length) return "";
+  return 'mailto:?bcc='+to.map(encodeURIComponent).join(",")+'&subject='+encodeURIComponent("Reminder: "+(p.title||"permission slip"))+'&body='+encodeURIComponent("Hello,\n\nWe are still waiting for your answer to “"+(p.title||"the permission slip")+"”"+(p.slip&&p.slip.due?", due "+fmtDue(p.slip.due):"")+". You can answer in Trellis under School news.\n\nThank you."); }
+function fdWhen(ev){ if(!ev||!ev.d) return ""; const d=new Date(ev.d+"T12:00:00").toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"});
+  return d+(ev.t1?", "+ev.t1+(ev.t2?" to "+ev.t2:""):"")+(ev.place?" · "+ev.place:""); }
+
+/* ---------- the family's page ---------- */
+async function fdFamLoad(force){ if(FD.famBusy||(FD.fam&&!force)) return; FD.famBusy=true;
+  try{ FD.fam=await api("/v1/family"); FD.famMsg=""; }catch(e){ FD.famMsg=(e.body&&e.body.error)||"School news couldn’t load just now. Try again in a moment."; if(!FD.fam) FD.fam={kids:[],posts:[]}; }
+  FD.famBusy=false; if(S.view==="p-feed") RENDER["p-feed"](); }
+function fdFamPosts(){
+  if(fdLive()) return FD.fam?FD.fam.posts:null;
+  const f=asFamily(); if(!f) return [];
+  return Object.values(FD.posts).filter(p=>p.fam&&p.fam[f.id]).map(p=>{ const m=p.fam[f.id], rs=(FD.rep[p.id]||[]).filter(r=>r.email===f.id), r=rs[0]||null;
+    return Object.assign({},p,{mine:m.kids,lang:m.lang,reply:r?{seen:r.seen,ans:r.ans||{},note:r.note||"",at:r.at||0}:null}); }).sort((a,b)=>(b.at||0)-(a.at||0)); }
+RENDER["p-feed"]=function(){
+  const el=$("#v-p-feed"), live=fdLive();
+  if(live){ if(!FD.fam){ fdFamLoad(); el.innerHTML='<div class="card"><p class="note" style="margin:0">Loading…</p></div>'; return; } }
+  else { if(needData(el)) return; if(!FD.loaded) fdLoad(); }
+  const posts=fdFamPosts()||[], now=Date.now();
+  const kids=live?FD.fam.kids.map(x=>x.n):(asFamily()||{kids:[]}).kids.map(x=>(GB.prof[x.k]||PEMPTY).pref||x.s.first);
+  const top=posts.filter(p=>p.pin||(p.kind==="alert"&&now-(p.at||0)<3*BDAY)), rest=posts.filter(p=>top.indexOf(p)<0);
+  const need=posts.filter(fdNeeds), F=FD.famF;
+  const shown=F==="reply"?need:F==="event"?posts.filter(p=>p.kind==="event"&&p.ev&&p.ev.d>=today()):top.concat(rest);
+  let h=(live?'':previewBar("parent"))+'<p class="lede">News and requests from school'+(kids.length?' for '+esc(fdAnd(kids)):'')+'.'+(need.length?' '+fdPl(need.length,"form needs","forms need")+' your answer.':'')+'</p>'+
+   (FD.famMsg?'<p class="uhelp" role="status">'+esc(FD.famMsg)+'</p>':'')+
+   '<div class="pillset" style="margin:4px 0 10px">'+[["all","Everything"],["reply","Needs my answer"+(need.length?" ("+need.length+")":"")],["event","Coming up"]].map(o=>'<button class="pchip" type="button" data-fdff="'+o[0]+'" aria-pressed="'+(F===o[0])+'">'+o[1]+'</button>').join("")+(live?'<button class="pchip" type="button" data-fdrel="1">Refresh</button>':'')+'</div>';
+  h+=shown.length?shown.map(p=>fdFamCard(p,live)).join(""):'<div class="card"><p class="note" style="margin:0">'+(F==="reply"?"Nothing needs your answer.":F==="event"?"No events coming up.":"Nothing from school yet. News, events and permission slips will appear here.")+'</p></div>';
+  if(!live) h+='<p class="uhelp">You’re previewing. Families answer permission slips here after signing in with their email and PIN.</p>';
+  el.innerHTML=h;
+  if(live) posts.forEach(p=>{ if(!p.reply&&!FD.seen[p.id]){ FD.seen[p.id]=1; api("/v1/family/reply",{method:"POST",body:{post:p.id}}).then(j=>{ p.reply=j.reply; }).catch(()=>{}); } });
+};
+const fdAnd=a=>a.length<2?(a[0]||""):a.slice(0,-1).join(", ")+" and "+a[a.length-1];
+const fdNeeds=p=>p.kind==="slip"&&!(p.slip&&p.slip.due&&p.slip.due<today())&&(p.mine||[]).some(x=>!(p.reply&&p.reply.ans&&p.reply.ans[x.k]));
+function fdFamCard(p,live){
+  const K=FDK[p.kind]||FDK.news, L=p.lang, T=L&&p.tr&&p.tr[L], useT=T&&!FD.orig[p.id], title=useT&&T.title?T.title:p.title, body=useT&&T.body?T.body:p.body;
+  let h='<div class="card fdpost'+(p.kind==="alert"?" alert":"")+'"><span class="statepill '+K[1]+'">'+K[0]+'</span>'+(p.pin?' <span class="chip">Pinned</span>':'')+
+   '<h3 class="fdh">'+esc(title||"")+'</h3><p class="note" style="margin:0">'+[(p.by&&p.by.name)||"School",fmtD(p.at),p.toLabel].filter(Boolean).map(esc).join(" · ")+
+   (T?' · <button type="button" class="linkbtn" data-fdorig="'+esc(p.id)+'">'+(useT?"Show the original":"Show in "+esc(L))+'</button>':'')+'</p>';
+  if(p.ev&&p.ev.d) h+='<p class="fdwhen">'+esc(fdWhen(p.ev))+' · <button type="button" class="linkbtn" data-fdics="'+esc(p.id)+'">Add to my calendar</button></p>';
+  h+='<p class="fdbody">'+esc(body||"")+'</p>';
+  if(p.kind==="slip"){ const closed=p.slip&&p.slip.due&&p.slip.due<today(), R=p.reply||{ans:{}}, pend=FD.ans[p.id]||{};
+    h+='<div class="fdslip"><p style="margin:0 0 6px"><b>'+esc((p.slip&&p.slip.q)||"Do you give permission?")+'</b>'+(p.slip&&p.slip.due?' <span class="note">· '+(closed?"closed ":"please answer by ")+esc(fmtDue(p.slip.due))+'</span>':'')+'</p>'+
+     (p.mine||[]).map(x=>{ const a=pend[x.k]||(R.ans||{})[x.k]||""; return '<div class="fdkid"><b>'+esc(x.n)+'</b><div class="pillset">'+[["yes","Yes"],["no","No"]].map(o=>'<button class="pchip" type="button" data-fdans="'+esc(p.id)+'|'+esc(x.k)+'|'+o[0]+'" aria-pressed="'+(a===o[0])+'"'+(closed||!live?' disabled':'')+'>'+o[1]+'</button>').join("")+'</div></div>'; }).join("")+
+     (closed?'':'<textarea class="uin" rows="2" maxlength="500" data-fdnote="'+esc(p.id)+'" placeholder="A note for the school (optional)"'+(live?'':' disabled')+'>'+esc(FD.note[p.id]!=null?FD.note[p.id]:R.note||"")+'</textarea><div class="nextcta" style="margin:6px 0 0"><button class="btn primary" type="button" data-fdsendans="'+esc(p.id)+'"'+(live?'':' disabled')+'>'+(R.at?"Update my answer":"Send my answer")+'</button></div>')+
+     (R.at?'<p class="note" style="margin:6px 0 0">You answered on '+esc(fmtD(R.at))+'.</p>':'')+'<p class="uhelp" data-fdst="'+esc(p.id)+'" role="status"></p></div>'; }
+  return h+'</div>';
+}
+/* real families: progress and report cards are not open to them yet, so their portal starts at School news */
+["p-home","p-child","p-reports","p-contact"].forEach(v=>{ const r=RENDER[v]; RENDER[v]=function(){ if(!fdFamOnly()) return r(); if(v==="p-home"){ nav("p-feed"); return; }
+  $("#v-"+v).innerHTML='<div class="card"><p class="note" style="margin:0 0 10px">Your school hasn’t opened this part of Trellis to families yet. News, events and permission slips are under School news.</p><button class="btn primary" type="button" data-nav="p-feed">Open School news</button></div>'; }; });
+
+/* ---------- events ---------- */
+document.addEventListener("click",async e=>{ const t=e.target; if(!t.closest) return; let b;
+  if(S.view==="p-feed"){
+    if((b=t.closest("[data-fdff]"))){ FD.famF=b.dataset.fdff; return RENDER["p-feed"](); }
+    if(t.closest("[data-fdrel]")){ FD.fam=null; return fdFamLoad(true); }
+    if((b=t.closest("[data-fdorig]"))){ const id=b.dataset.fdorig; FD.orig[id]=!FD.orig[id]; return RENDER["p-feed"](); }
+    if((b=t.closest("[data-fdics]"))){ const p=(fdFamPosts()||[]).find(z=>z.id===b.dataset.fdics); if(!p||!p.ev) return; const dl=await useCap("downloads");
+      if(dl) dl.save({filename:(p.title||"event").replace(/[^\w ]+/g,"").trim().slice(0,40)+".ics",data:evIcs([{id:p.id,d:p.ev.d,t1:p.ev.t1,t2:p.ev.t2,t:p.title,loc:p.ev.place,note:p.body}])}); return; }
+    if((b=t.closest("[data-fdans]"))){ const [id,k,a]=b.dataset.fdans.split("|"); (FD.ans[id]||(FD.ans[id]={}))[k]=a; b.parentNode.querySelectorAll("[data-fdans]").forEach(x=>x.setAttribute("aria-pressed",String(x===b))); return; }
+    if((b=t.closest("[data-fdsendans]"))){ const id=b.dataset.fdsendans, p=(fdFamPosts()||[]).find(z=>z.id===id), st=document.querySelector('[data-fdst="'+id+'"]'); if(!p) return;
+      const ans=Object.assign({},(p.reply||{}).ans||{},FD.ans[id]||{}); if(!(p.mine||[]).every(x=>ans[x.k])){ if(st) st.textContent="Answer yes or no for "+((p.mine||[]).length>1?"each child":"your child")+" first."; return; }
+      b.disabled=true; if(st) st.textContent="Sending…";
+      try{ const j=await api("/v1/family/reply",{method:"POST",body:{post:id,ans,note:FD.note[id]!=null?FD.note[id]:(p.reply||{}).note||""}}); p.reply=j.reply; delete FD.ans[id]; delete FD.note[id]; RENDER["p-feed"](); const s2=document.querySelector('[data-fdst="'+id+'"]'); if(s2) s2.textContent="Thank you. The school has your answer."; }
+      catch(z){ b.disabled=false; if(st) st.textContent=(z.body&&z.body.error)||"Your answer didn’t send. Try again."; } return; }
+    return; }
+  if(S.view!=="feed") return;
+  const d=(b=t.closest("[data-fdf],[data-fdnew],[data-fdkind],[data-fdmode],[data-fdgr],[data-fdcl],[data-fdkid],[data-fdx],[data-fdsend],[data-fdedit],[data-fddel],[data-fdai]"))?b.dataset:null; if(!d) return;
+  const D=FD.draft;
+  if(d.fdf){ FD.f=d.fdf; return RENDER.feed(); }
+  if(d.fdnew){ FD.draft=fdNew(d.fdnew); FD.msg=""; RENDER.feed(); const i=$("#fd-title"); if(i) i.focus(); return; }
+  if(d.fdedit){ const p=FD.posts[d.fdedit]; if(!p) return; FD.draft=fdEdit(p); RENDER.feed(); const c=$(".fdcomp"); if(c) c.scrollIntoView({block:"start",behavior:"smooth"}); return; }
+  if(d.fddel){ if(FD.del!==d.fddel){ FD.del=d.fddel; return RENDER.feed(); } FD.del=null; return fdDelete(d.fddel); }
+  if(!D) return;
+  if(d.fdkind){ D.kind=d.fdkind; return RENDER.feed(); }
+  if(d.fdmode){ D.mode=d.fdmode; return RENDER.feed(); }
+  if(d.fdgr){ const i=D.grades.indexOf(d.fdgr); if(i>=0) D.grades.splice(i,1); else D.grades.push(d.fdgr); return RENDER.feed(); }
+  if(d.fdcl){ const i=D.classes.indexOf(d.fdcl); if(i>=0) D.classes.splice(i,1); else D.classes.push(d.fdcl); return RENDER.feed(); }
+  if(d.fdkid){ const i=D.kids.indexOf(d.fdkid); if(i>=0) D.kids.splice(i,1); else { D.kids.push(d.fdkid); D.kq=""; } RENDER.feed(); const q=$("#fd-kq"); if(q) q.focus(); return; }
+  if(d.fdx!==undefined){ FD.draft=null; return RENDER.feed(); }
+  if(d.fdai!==undefined) return fdTranslate();
+  if(d.fdsend!==undefined) return fdSend();
+},true);
+async function fdSend(){ const D=FD.draft; if(!D) return; const to=fdTo(D), title=D.title.trim();
+  if(!title){ FD.msg="Add a title."; return fdStat(); }
+  if(!(to.all||to.grades.length||to.classes.length||to.kids.length)){ FD.msg="Choose who it goes to."; return fdStat(); }
+  if(D.kind==="event"&&!D.ev.d){ FD.msg="Add the event’s date."; return fdStat(); }
+  const r=fdReach(to); if(!r.nf&&!GB.school){ FD.msg="None of these students has a guardian email on their profile yet, so no family would see it."; return fdStat(); }
+  const langs=fdLangs(r.fam), tr={}; langs.forEach(L=>{ const x=D.tr[L]; if(x&&(x.title||x.body)) tr[L]={title:(x.title||"").trim(),body:(x.body||"").trim()}; });
+  const post={v:1,id:D.id||gid("fp"),kind:D.kind,title:title.slice(0,140),body:D.body.trim().slice(0,4000),ev:D.kind==="event"?Object.assign({},D.ev):null,slip:D.kind==="slip"?{q:D.slip.q.trim()||"I give permission for my child to take part.",due:D.slip.due}:null,tr,to,toLabel:fdToLabel(D).slice(0,160),pin:!!D.pin};
+  if(await fdSave(post)){ FD.draft=null; FD.msg=(D.id?"Saved. ":"Sent. ")+(FD.posts[post.id]&&FD.posts[post.id].nf!=null?fdPl(FD.posts[post.id].nf,"family","families")+" will see it in School news.":""); RENDER.feed(); } }
+async function fdTranslate(){ const D=FD.draft; if(!D||FD.aiBusy||!(typeof aiReady==="function"&&aiReady())) return; const langs=fdLangs(fdReach(fdTo(D)).fam); if(!langs.length) return;
+  FD.aiBusy=true; RENDER.feed();
+  try{ const out=await sampleFn.json("Translate this message from a school to families. Keep the meaning, names, dates and times exactly; use a warm, plain register a parent would expect from their child's school. Return JSON: an object whose keys are exactly "+JSON.stringify(langs)+" and whose values are {\"title\":string,\"body\":string}.\n\nTitle: "+D.title+"\n\nMessage:\n"+D.body+(D.kind==="slip"&&D.slip.q?"\n\n(The form asks: "+D.slip.q+")":""),{cache:false});
+    langs.forEach(L=>{ const x=out&&out[L]; if(x&&(x.title||x.body)) D.tr[L]={title:String(x.title||"").slice(0,160),body:String(x.body||"").slice(0,6000)}; }); FD.msg="Drafted. Ask someone who reads each language to check it before you send.";
+  }catch(e){ FD.msg=typeof aiErr==="function"?aiErr(e):"Claude couldn’t translate just now."; }
+  FD.aiBusy=false; RENDER.feed(); }
+document.addEventListener("input",e=>{ const t=e.target; if(!t.matches) return;
+  if(t.matches("[data-fdnote]")){ FD.note[t.dataset.fdnote]=t.value; return; }
+  const D=FD.draft; if(!D) return;
+  if(t.matches("[data-fdd]")){ D[t.dataset.fdd]=t.value; return; }
+  if(t.matches("[data-fdev]")){ D.ev[t.dataset.fdev]=t.value; return; }
+  if(t.matches("[data-fdsl]")){ D.slip[t.dataset.fdsl]=t.value; return; }
+  if(t.matches("[data-fdtr]")){ const [L,f]=t.dataset.fdtr.split("|"); (D.tr[L]||(D.tr[L]={title:"",body:""}))[f]=t.value; return; }
+  if(t.matches("[data-fdkq]")){ D.kq=t.value; clearTimeout(FD.kt); FD.kt=setTimeout(()=>{ RENDER.feed(); const q=$("#fd-kq"); if(q){ q.focus(); q.setSelectionRange(q.value.length,q.value.length); } },250); } });
+document.addEventListener("change",e=>{ const t=e.target; if(!t.matches) return; const D=FD.draft;
+  if(t.matches("[data-fdpin]")&&D){ D.pin=t.checked; return; } });
+document.addEventListener("toggle",e=>{ const t=e.target; if(t&&t.matches&&t.matches("[data-fdopen]")) FD.open=t.open?t.dataset.fdopen:""; },true);
 
 RENDER.unit=renderUnit;
 
